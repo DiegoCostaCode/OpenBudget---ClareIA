@@ -1,0 +1,23 @@
+package br.com.diegocosta.openbudget.dto.user;
+
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record UserRequestDTO(
+
+        @NotBlank(message = "Your name is required")
+        @Size(min = 3, max = 50)
+        String name,
+        @Email(message = "Enter a valid e-mail address")
+        String email,
+        @NotBlank(message = "Password is required")
+        @Size(min = 6, message = "Password must be at least 6 characters")
+        @Pattern(
+                regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
+                message = "Password must contain uppercase, lowercase and a number"
+        )
+        String password
+) { }

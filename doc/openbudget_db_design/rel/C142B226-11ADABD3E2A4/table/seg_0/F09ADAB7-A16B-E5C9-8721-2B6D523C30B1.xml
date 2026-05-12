@@ -1,5 +1,5 @@
 <?xml version = '1.0' encoding = 'UTF-8'?>
-<Table class="oracle.dbtools.crest.model.design.relational.Table" directorySegmentName="seg_0" id="F09ADAB7-A16B-E5C9-8721-2B6D523C30B1" name="user">
+<Table class="oracle.dbtools.crest.model.design.relational.Table" directorySegmentName="seg_0" id="F09ADAB7-A16B-E5C9-8721-2B6D523C30B1" name="users">
 <createdBy>diego</createdBy>
 <createdTime>2026-05-12 13:00:16 UTC</createdTime>
 <generatorID>7784FE4D-AA29-0B18-4397-23D042F643B5</generatorID>

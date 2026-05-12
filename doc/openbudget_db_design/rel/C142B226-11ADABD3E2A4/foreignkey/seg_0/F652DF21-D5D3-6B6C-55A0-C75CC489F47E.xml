@@ -4,7 +4,7 @@
 <createdTime>2026-05-12 13:00:16 UTC</createdTime>
 <generatorID>244D5088-6CB4-5ACC-FAC3-F259382C6582</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
-<referredTableLongName>user</referredTableLongName>
+<referredTableLongName>users</referredTableLongName>
 <deleteRule>NO ACTION</deleteRule>
 <referredTableID>F09ADAB7-A16B-E5C9-8721-2B6D523C30B1</referredTableID>
 <keyObject>62EB2766-0C48-AD7F-7595-7426843499E2</keyObject>
