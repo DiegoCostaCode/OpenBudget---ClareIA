@@ -1,0 +1,8 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<OSDM_Design class="oracle.dbtools.crest.model.design.Design" name="openbudget_db_design" id="86EC1A25-D54E-836C-D865-4A9F399A2947" version="3.5">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:00:33 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<capitalNames>false</capitalNames>
+<designId>86EC1A25-D54E-836C-D865-4A9F399A2947</designId>
+</OSDM_Design>

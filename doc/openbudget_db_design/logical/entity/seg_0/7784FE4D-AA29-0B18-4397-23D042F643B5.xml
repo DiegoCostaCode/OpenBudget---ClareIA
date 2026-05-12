@@ -1,0 +1,111 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<Entity class="oracle.dbtools.crest.model.design.logical.Entity" directorySegmentName="seg_0" id="7784FE4D-AA29-0B18-4397-23D042F643B5" name="user">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:01:43 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<adequatelyNormalized>NO</adequatelyNormalized>
+<expectedVolumes>0</expectedVolumes>
+<fwdEngineeringStrategyName>Single Table</fwdEngineeringStrategyName>
+<growthPercent>0</growthPercent>
+<growthType>Year</growthType>
+<maxVolumes>9999999</maxVolumes>
+<minVolumes>0</minVolumes>
+<normalForm>Third</normalForm>
+<attributes itemClass="oracle.dbtools.crest.model.design.logical.Attribute">
+<Attribute name="id" id="3B874A87-1805-4DC4-616A-69471F93B6AD">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:20:02 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT024</logicalDatatype>
+<dataTypeSize>36</dataTypeSize>
+<ownDataTypeParameters>36,,</ownDataTypeParameters>
+</Attribute>
+<Attribute name="name" id="658DD30C-F315-C0FF-767A-F13D633FF7CF">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:20:23 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<nullsAllowed>true</nullsAllowed>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT024</logicalDatatype>
+<ownDataTypeParameters>,,</ownDataTypeParameters>
+</Attribute>
+<Attribute name="e_mail" id="C9F5DE30-6027-918C-2CF9-E1B028E9C4D6">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:20:37 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<nullsAllowed>true</nullsAllowed>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT024</logicalDatatype>
+<ownDataTypeParameters>,,</ownDataTypeParameters>
+</Attribute>
+<Attribute name="password" id="92FAAFE2-0C7C-4927-27C4-219B784F8B8F">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:20:56 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<nullsAllowed>true</nullsAllowed>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT024</logicalDatatype>
+<ownDataTypeParameters>,,</ownDataTypeParameters>
+</Attribute>
+<Attribute name="created_at" id="632E7ABD-C13C-4A7C-6873-E446528CF4A0">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:34:27 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<nullsAllowed>true</nullsAllowed>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT008</logicalDatatype>
+<ownDataTypeParameters>,,</ownDataTypeParameters>
+</Attribute>
+<Attribute name="updated_at" id="2483C148-3E65-E23A-0671-6FD438AFDCED">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:34:46 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<nullsAllowed>true</nullsAllowed>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT008</logicalDatatype>
+<ownDataTypeParameters>,,</ownDataTypeParameters>
+</Attribute>
+</attributes>
+<identifiers itemClass="oracle.dbtools.crest.model.design.logical.CandidateKey">
+<identifier id="5FB71B36-80E0-159A-F6D6-E0691D3D8148" name="user PK">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:20:19 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<pk>true</pk>
+<usedAttributes>
+<attributeRef>3B874A87-1805-4DC4-616A-69471F93B6AD</attributeRef>
+</usedAttributes>
+</identifier>
+</identifiers>
+</Entity>

@@ -1,0 +1,7 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<LogicalDesign class="oracle.dbtools.crest.model.design.logical.LogicalDesign" name="Logical" id="7A34DC09-F9FB-7FF1-988E-95DD2AD8E10B" mainViewID="DC539192-4BE3-0B17-AD46-E842C181CFE8">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:00:33 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<shouldBeOpen>false</shouldBeOpen>
+</LogicalDesign>

@@ -1,0 +1,20 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<Relation class="oracle.dbtools.crest.model.design.logical.Relation" name="Relation_20" directorySegmentName="seg_0" id="B5FAD6DD-DE4F-EB99-D1A1-FE420CBBCF38">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-12 12:56:57 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<sourcePk>5FB71B36-80E0-159A-F6D6-E0691D3D8148</sourcePk>
+<targetPk>942CD3C1-4F14-BA51-76B8-7804ADA24AB7</targetPk>
+<identifying>false</identifying>
+<optionalSource>true</optionalSource>
+<optionalTarget>false</optionalTarget>
+<sourceCardinality>1</sourceCardinality>
+<sourceEntity>7784FE4D-AA29-0B18-4397-23D042F643B5</sourceEntity>
+<targetCardinalityString>*</targetCardinalityString>
+<targetEntity>9A80D045-621A-99F3-7AD9-F277233A1608</targetEntity>
+<transferable>true</transferable>
+<deleteRule>NO ACTION</deleteRule>
+</Relation>
