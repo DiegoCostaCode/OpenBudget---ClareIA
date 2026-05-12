@@ -8,11 +8,11 @@ import lombok.Getter;
 import lombok.Setter;
 
 
-@Table(name="user")
+@Table(name="users")
 @Entity
 @Getter
 @Setter
-public class User extends BaseEntity {
+public class Users extends BaseEntity {
 
     @Column(name = "name", nullable = false)
     private String name;

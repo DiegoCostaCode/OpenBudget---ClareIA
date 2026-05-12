@@ -8,7 +8,8 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.Date;
 
-@Table(name="recurring_transaction")
+@Table(name="recurring_transactions")
+@Entity
 @Getter
 @Setter
 public class RecurringTransaction extends BaseEntity {
@@ -33,7 +34,7 @@ public class RecurringTransaction extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional=false)
     @JoinColumn(name="user_id", nullable=false)
-    private User user;
+    private Users users;
 
     @ManyToOne(fetch = FetchType.LAZY, optional=false)
     @JoinColumn(name="category_id", nullable=false)

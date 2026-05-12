@@ -2,11 +2,16 @@ package br.com.diegocosta.openbudget.model;
 
 import br.com.diegocosta.openbudget.model.base.BaseEntity;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.util.Date;
 
-@Table(name="transaction")
+@Table(name="transactions")
+@Entity
+@Getter
+@Setter
 public class Transaction extends BaseEntity {
 
     @Column(name="amount", nullable=false)
@@ -23,7 +28,7 @@ public class Transaction extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional=false)
     @JoinColumn(name="user_id", nullable=false)
-    private User user;
+    private Users users;
 
     @ManyToOne(fetch = FetchType.LAZY, optional=false)
     @JoinColumn(name="category_id", nullable=false)
