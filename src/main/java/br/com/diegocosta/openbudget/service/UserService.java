@@ -3,25 +3,41 @@ package br.com.diegocosta.openbudget.service;
 import br.com.diegocosta.openbudget.dto.user.UserRequestDTO;
 import br.com.diegocosta.openbudget.dto.user.UserResponseDTO;
 import br.com.diegocosta.openbudget.mapper.UserMapper;
-import br.com.diegocosta.openbudget.model.Users;
+import br.com.diegocosta.openbudget.model.User;
 import br.com.diegocosta.openbudget.repositories.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 @Service
+@RequiredArgsConstructor
 public class UserService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final UserMapper userMapper;
 
-    @Autowired
-    private UserMapper userMapper;
+    public User findByEmail(String email) {
+
+        Optional<User> users = userRepository.findByEmail(email);
+
+        return users.orElseThrow(() -> new UsernameNotFoundException("User" + email + "not found"));
+    }
 
     public UserResponseDTO save(UserRequestDTO userRequestDTO) {
 
-        Users user = userMapper.toEntity(userRequestDTO);
+        if (userRepository.findByEmail(userRequestDTO.email()).isPresent()) {
+            throw new RuntimeException("User " + userRequestDTO.email() + " already exists");
+        }
 
-        Users userSaved = userRepository.save(user);
+        User user = userMapper.toEntity(userRequestDTO);
+
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+
+        User userSaved = userRepository.save(user);
 
         return userMapper.toDTO(userSaved);
     }

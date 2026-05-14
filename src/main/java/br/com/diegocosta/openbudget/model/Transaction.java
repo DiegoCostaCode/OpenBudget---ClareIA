@@ -1,6 +1,7 @@
 package br.com.diegocosta.openbudget.model;
 
 import br.com.diegocosta.openbudget.model.base.BaseEntity;
+import br.com.diegocosta.openbudget.model.enums.EnumTransactionType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,18 +21,19 @@ public class Transaction extends BaseEntity {
     @Column(name="description", nullable=false)
     private String description;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "type",nullable = false)
-    private String type;
+    private EnumTransactionType type;
 
     @Column(name="transaction_date", nullable = false)
     private Date transactionDate;
 
     @ManyToOne(fetch = FetchType.LAZY, optional=false)
     @JoinColumn(name="user_id", nullable=false)
-    private Users users;
+    private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional=false)
-    @JoinColumn(name="category_id", nullable=false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name="category_id")
     private Category category;
 
 }

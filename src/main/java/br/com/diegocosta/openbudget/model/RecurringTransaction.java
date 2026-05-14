@@ -1,6 +1,7 @@
 package br.com.diegocosta.openbudget.model;
 
 import br.com.diegocosta.openbudget.model.base.BaseEntity;
+import br.com.diegocosta.openbudget.model.enums.EnumTransactionType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -8,14 +9,15 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.Date;
 
-@Table(name="recurring_transactions")
+@Table(name="recurring_transaction")
 @Entity
 @Getter
 @Setter
 public class RecurringTransaction extends BaseEntity {
 
+    @Enumerated(EnumType.STRING)
     @Column(name="type", nullable = false)
-    private String type;
+    private EnumTransactionType type;
 
     @Column(name="amount", nullable = false)
     private BigDecimal amount;
@@ -34,10 +36,10 @@ public class RecurringTransaction extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional=false)
     @JoinColumn(name="user_id", nullable=false)
-    private Users users;
+    private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional=false)
-    @JoinColumn(name="category_id", nullable=false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name="category_id")
     private Category category;
 
 }

@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 public record UserRequestDTO(
 
         @NotBlank(message = "Your name is required")
-        @Size(min = 3, max = 50)
+        @Size(min = 3, max = 50, message = "Name must have between 3 and 50 caracters")
         String name,
         @Email(message = "Enter a valid e-mail address")
         String email,

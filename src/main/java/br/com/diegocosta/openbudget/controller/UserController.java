@@ -10,7 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/user")
+@RequestMapping("/users")
 public class UserController {
 
     @Autowired
@@ -21,7 +21,7 @@ public class UserController {
 
         UserResponseDTO userDto = userService.save(userRequestDTO);
 
-        return new ResponseEntity<>(userDto,HttpStatus.CREATED);
+        return new ResponseEntity<>(userDto, HttpStatus.CREATED);
     }
 
 }

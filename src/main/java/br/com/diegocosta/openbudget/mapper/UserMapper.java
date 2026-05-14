@@ -2,28 +2,29 @@ package br.com.diegocosta.openbudget.mapper;
 
 import br.com.diegocosta.openbudget.dto.user.UserRequestDTO;
 import br.com.diegocosta.openbudget.dto.user.UserResponseDTO;
-import br.com.diegocosta.openbudget.model.Users;
+import br.com.diegocosta.openbudget.interfaces.IBaseMapper;
+import br.com.diegocosta.openbudget.model.User;
 import org.springframework.stereotype.Component;
 
 @Component
-public class UserMapper {
+public class UserMapper implements IBaseMapper<User, UserRequestDTO, UserResponseDTO> {
 
-    public Users toEntity(UserRequestDTO userRequestDTO) {
+    @Override
+    public User toEntity(UserRequestDTO dto) {
+        User user = new User();
 
-        Users user = new Users();
-
-        user.setName(userRequestDTO.name());
-        user.setEmail(userRequestDTO.email());
-        user.setPassword(userRequestDTO.password());
+        user.setName(dto.name());
+        user.setEmail(dto.email());
+        user.setPassword(dto.password());
 
         return user;
     }
 
-    public UserResponseDTO toDTO(Users user) {
-
+    @Override
+    public UserResponseDTO toDTO(User entity) {
         return new UserResponseDTO(
-                user.getName(),
-                user.getEmail()
+                entity.getName(),
+                entity.getEmail()
         );
     }
 }
