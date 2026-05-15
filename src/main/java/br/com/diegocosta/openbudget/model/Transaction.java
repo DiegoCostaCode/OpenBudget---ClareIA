@@ -1,13 +1,14 @@
 package br.com.diegocosta.openbudget.model;
 
 import br.com.diegocosta.openbudget.model.base.BaseEntity;
-import br.com.diegocosta.openbudget.model.enums.EnumTransactionType;
+import br.com.diegocosta.openbudget.model.enums.TransactionFrequency;
+import br.com.diegocosta.openbudget.model.enums.TransactionType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDate;
 
 @Table(name="transactions")
 @Entity
@@ -23,17 +24,27 @@ public class Transaction extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "type",nullable = false)
-    private EnumTransactionType type;
+    private TransactionType type;
 
     @Column(name="transaction_date", nullable = false)
-    private Date transactionDate;
+    private LocalDate transactionDate;
 
     @ManyToOne(fetch = FetchType.LAZY, optional=false)
     @JoinColumn(name="user_id", nullable=false)
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name="category_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional=true)
+    @JoinColumn(name="category_id", nullable=true)
     private Category category;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name="frequency", nullable = true)
+    private TransactionFrequency frequency;
+
+    @Column(name="end_date", nullable = true)
+    private LocalDate transactionEndDate;
+
+    @Column(name="recorrence", nullable = true)
+    private Boolean recorrence;
 
 }

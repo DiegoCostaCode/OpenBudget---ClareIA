@@ -49,7 +49,6 @@ public class JwtService {
         } catch (JWTVerificationException e ) {
             throw  new RuntimeException("Error while verifying JWT token",e);
         }
-
     }
 
     private Instant generateExpirationDate(){

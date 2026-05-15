@@ -1,17 +1,17 @@
 <?xml version = '1.0' encoding = 'UTF-8'?>
-<Table class="oracle.dbtools.crest.model.design.relational.Table" directorySegmentName="seg_0" id="F09ADAB7-A16B-E5C9-8721-2B6D523C30B1" name="users">
+<Table class="oracle.dbtools.crest.model.design.relational.Table" directorySegmentName="seg_0" id="187C4010-27B6-D5D8-E6E3-DCE1431777B3" name="category">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>7784FE4D-AA29-0B18-4397-23D042F643B5</generatorID>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>9A80D045-621A-99F3-7AD9-F277233A1608</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <allowColumnReorder>false</allowColumnReorder>
 <existDependencyGenerateInDDl>true</existDependencyGenerateInDDl>
 <parsed>true</parsed>
 <columns itemClass="oracle.dbtools.crest.model.design.relational.Column">
-<Column name="id" id="D82F8C9F-D9E2-167E-DF25-849AAC24FDF8">
+<Column name="id" id="04B516AC-BC97-8AA1-4D58-448917E8E16A">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>3B874A87-1805-4DC4-616A-69471F93B6AD</generatorID>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>1B3FB001-43CB-9EBC-0FBD-DD2CC23F5A9E</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <useDomainConstraints>false</useDomainConstraints>
 <use>1</use>
@@ -20,10 +20,10 @@
 <ownDataTypeParameters>36,,</ownDataTypeParameters>
 <autoIncrementCycle>false</autoIncrementCycle>
 </Column>
-<Column name="name" id="44BBDA1D-2924-1020-B60A-8DEF011A7517">
+<Column name="name" id="1A47DB57-B468-5912-9A72-05EFAB11C570">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>658DD30C-F315-C0FF-767A-F13D633FF7CF</generatorID>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>200AB200-FCDE-2EC5-FE32-71B40E7B9AEC</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <nullsAllowed>true</nullsAllowed>
 <useDomainConstraints>false</useDomainConstraints>
@@ -32,10 +32,10 @@
 <ownDataTypeParameters>,,</ownDataTypeParameters>
 <autoIncrementCycle>false</autoIncrementCycle>
 </Column>
-<Column name="e_mail" id="93B9B695-DC76-7474-ABAD-64098374EE40">
+<Column name="color" id="2D847D08-8788-D74A-F50A-A78F9E5932F6">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>C9F5DE30-6027-918C-2CF9-E1B028E9C4D6</generatorID>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>208619CA-8443-F85D-C3AC-CEEE13D63FFF</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <nullsAllowed>true</nullsAllowed>
 <useDomainConstraints>false</useDomainConstraints>
@@ -44,22 +44,10 @@
 <ownDataTypeParameters>,,</ownDataTypeParameters>
 <autoIncrementCycle>false</autoIncrementCycle>
 </Column>
-<Column name="password" id="5A6D43F3-3927-8D04-7C85-517C81CC169F">
+<Column name="created_at" id="DA3DA1CF-048B-02AA-7C1E-91553B53360F">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>92FAAFE2-0C7C-4927-27C4-219B784F8B8F</generatorID>
-<ownerDesignName>openbudget_db_design</ownerDesignName>
-<nullsAllowed>true</nullsAllowed>
-<useDomainConstraints>false</useDomainConstraints>
-<use>1</use>
-<logicalDatatype>LOGDT024</logicalDatatype>
-<ownDataTypeParameters>,,</ownDataTypeParameters>
-<autoIncrementCycle>false</autoIncrementCycle>
-</Column>
-<Column name="created_at" id="F3D7ED2B-EC86-D4B9-F4E5-408C5B4E23B7">
-<createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>632E7ABD-C13C-4A7C-6873-E446528CF4A0</generatorID>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>39A350E4-AF6F-6A58-0C4D-E1656C9D754B</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <nullsAllowed>true</nullsAllowed>
 <useDomainConstraints>false</useDomainConstraints>
@@ -68,10 +56,10 @@
 <ownDataTypeParameters>,,</ownDataTypeParameters>
 <autoIncrementCycle>false</autoIncrementCycle>
 </Column>
-<Column name="updated_at" id="68A12C58-69A9-417B-3267-E8277B5CC61F">
+<Column name="updated_at" id="37F8D1E4-5D95-9EBA-C02F-399BC993E734">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>2483C148-3E65-E23A-0671-6FD438AFDCED</generatorID>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>DD094625-4B0B-53A2-2A42-71997B8F5F7D</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <nullsAllowed>true</nullsAllowed>
 <useDomainConstraints>false</useDomainConstraints>
@@ -79,19 +67,46 @@
 <logicalDatatype>LOGDT008</logicalDatatype>
 <ownDataTypeParameters>,,</ownDataTypeParameters>
 <autoIncrementCycle>false</autoIncrementCycle>
+</Column>
+<Column name="users_id" id="1D95E030-8411-0ADC-EEEB-5910D4192262">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>46D90652-70B7-9029-B3EE-C4E82810DEE3</generatorID>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT024</logicalDatatype>
+<dataTypeSize>36</dataTypeSize>
+<ownDataTypeParameters>,,</ownDataTypeParameters>
+<previousColumn>false</previousColumn>
+<autoIncrementCycle>false</autoIncrementCycle>
+<associations>
+<colAssociation fkAssociation="4E30325F-D18A-6DD0-97A1-D6651EED9EC1" referredColumn="B32262D1-5B19-A2C6-9C85-D4BD351F965B"/>
+</associations>
 </Column>
 </columns>
 <indexes itemClass="oracle.dbtools.crest.model.design.relational.Index">
-<ind_PK_UK id="62EB2766-0C48-AD7F-7595-7426843499E2" name="user_PK">
+<ind_PK_UK id="E566AD62-0BFA-5310-9FE2-25A70E943A15" name="category_PK">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 13:00:16 UTC</createdTime>
-<generatorID>5FB71B36-80E0-159A-F6D6-E0691D3D8148</generatorID>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>942CD3C1-4F14-BA51-76B8-7804ADA24AB7</generatorID>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <pk>true</pk>
 <indexState>Primary Constraint</indexState>
 <isSurrogateKey>false</isSurrogateKey>
 <indexColumnUsage>
-<colUsage columnID="D82F8C9F-D9E2-167E-DF25-849AAC24FDF8"/>
+<colUsage columnID="04B516AC-BC97-8AA1-4D58-448917E8E16A"/>
+</indexColumnUsage>
+</ind_PK_UK>
+<ind_PK_UK id="F273AE69-4206-E7E9-9522-0E1E1DAB6087" name="category_users_FK">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>B5FAD6DD-DE4F-EB99-D1A1-FE420CBBCF38</generatorID>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<indexState>Foreign Key</indexState>
+<isSurrogateKey>false</isSurrogateKey>
+<indexColumnUsage>
+<colUsage columnID="1D95E030-8411-0ADC-EEEB-5910D4192262"/>
 </indexColumnUsage>
 </ind_PK_UK>
 </indexes>

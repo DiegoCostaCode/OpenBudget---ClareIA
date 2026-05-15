@@ -39,9 +39,9 @@
 <useDomainConstraints>false</useDomainConstraints>
 <use>1</use>
 <logicalDatatype>LOGDT026</logicalDatatype>
-<dataTypePrecision>19</dataTypePrecision>
+<dataTypePrecision>38</dataTypePrecision>
 <dataTypeScale>2</dataTypeScale>
-<ownDataTypeParameters>,19,2</ownDataTypeParameters>
+<ownDataTypeParameters>,38,2</ownDataTypeParameters>
 </Attribute>
 <Attribute name="description" id="0CA56713-810A-C4A0-49A4-03F5EB54CE94">
 <createdBy>diego</createdBy>
@@ -123,21 +123,46 @@
 <use>1</use>
 <logicalDatatype>LOGDT024</logicalDatatype>
 <dataTypeSize>36</dataTypeSize>
-<ownDataTypeParameters>,,</ownDataTypeParameters>
+<ownDataTypeParameters>36,,</ownDataTypeParameters>
 </Attribute>
-<Attribute name="recurring_id" id="002EB8CB-7ED5-4BED-409A-9220B45D57F9">
+<Attribute name="transaction_end_date" id="A23693A2-470C-6417-45ED-7DC805ADB41D">
 <createdBy>diego</createdBy>
-<createdTime>2026-05-12 12:57:39 UTC</createdTime>
-<generatorID>82663A00-93B4-D289-1C15-52D518357D4D</generatorID>
+<createdTime>2026-05-15 17:30:32 UTC</createdTime>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
 <engineerTo>
 <item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
 </engineerTo>
-<referedAttribute>06298A99-E722-290B-D603-36AE7620768D</referedAttribute>
+<nullsAllowed>true</nullsAllowed>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT007</logicalDatatype>
+<ownDataTypeParameters>,,</ownDataTypeParameters>
+</Attribute>
+<Attribute name="recorrence" id="61452ED2-3DC0-010D-58B3-E063D2FE9905">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-15 17:30:40 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<nullsAllowed>true</nullsAllowed>
+<useDomainConstraints>false</useDomainConstraints>
+<use>1</use>
+<logicalDatatype>LOGDT006</logicalDatatype>
+<dataTypeSize>1</dataTypeSize>
+<ownDataTypeParameters>1,,</ownDataTypeParameters>
+</Attribute>
+<Attribute name="frequency" id="78FA4A5B-BE00-E12C-2EB4-9806C9695CE6">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-15 17:30:54 UTC</createdTime>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<engineerTo>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+</engineerTo>
+<nullsAllowed>true</nullsAllowed>
 <useDomainConstraints>false</useDomainConstraints>
 <use>1</use>
 <logicalDatatype>LOGDT024</logicalDatatype>
-<dataTypeSize>36</dataTypeSize>
 <ownDataTypeParameters>,,</ownDataTypeParameters>
 </Attribute>
 </attributes>
@@ -146,8 +171,9 @@
 <createdBy>diego</createdBy>
 <createdTime>2026-05-12 12:22:06 UTC</createdTime>
 <ownerDesignName>openbudget_db_design</ownerDesignName>
+<shouldEngineer>false</shouldEngineer>
 <engineerTo>
-<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="true"/>
+<item key="C142B226-F15C-233A-82B8-11ADABD3E2A4" value="false"/>
 </engineerTo>
 <pk>true</pk>
 <usedAttributes>

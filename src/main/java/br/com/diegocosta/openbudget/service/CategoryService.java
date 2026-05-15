@@ -10,7 +10,6 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @AllArgsConstructor
@@ -20,6 +19,16 @@ public class CategoryService {
     private final CategoryMapper categoryMapper;
     private final AuthService authService;
 
+    public Category findByNameAndUser(String name) {
+
+        User user = authService.getAutheticatedUser();
+        
+        return categoryRepository
+                .findByNameAndUser_Id(name, user.getId())
+                .orElseThrow(() ->
+                        new RuntimeException("Category not found")
+                );
+    }
 
     public List<CategoryResponseDTO> findUsersCategories(){
 

@@ -1,0 +1,17 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<FKIndexAssociation class="oracle.dbtools.crest.model.design.relational.FKIndexAssociation" directorySegmentName="seg_0" id="0230BE2E-22B5-E8DF-180A-01C6F49693B5" containerWithKeyObject="6CA3EB00-D8BB-A266-4D20-618CB5718726" localFKIndex="4544CC41-662B-F21E-F320-C2AF9551AF0F" name="transaction_users_FK">
+<createdBy>diego</createdBy>
+<createdTime>2026-05-15 21:25:12 UTC</createdTime>
+<generatorID>E2F89A37-F4DC-1372-D560-BA9C9E963A49</generatorID>
+<ownerDesignName>openbudget_db_design</ownerDesignName>
+<referredTableLongName>users</referredTableLongName>
+<deleteRule>NO ACTION</deleteRule>
+<referredTableID>212990B5-0141-A758-C4C5-DCCE0CBDB54D</referredTableID>
+<keyObject>EE4D2D66-5A64-A38E-C2FD-854C34C4043C</keyObject>
+<referredKeyID>EE4D2D66-5A64-A38E-C2FD-854C34C4043C</referredKeyID>
+<mandatory>true</mandatory>
+<refColNames>id</refColNames>
+<transferable>true</transferable>
+<rely>false</rely>
+<columnDependencyConstraintGenerateInDDL>true</columnDependencyConstraintGenerateInDDL>
+</FKIndexAssociation>
