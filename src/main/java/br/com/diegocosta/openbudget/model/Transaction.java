@@ -10,41 +10,33 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-@Table(name="transactions")
+@Table(name = "transactions")
 @Entity
 @Getter
 @Setter
 public class Transaction extends BaseEntity {
 
-    @Column(name="amount", nullable=false)
+    @Column(name = "amount", nullable = false)
     private BigDecimal amount;
 
-    @Column(name="description", nullable=false)
+    @Column(name = "description", nullable = false)
     private String description;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "type",nullable = false)
+    @Column(name = "type", nullable = false)
     private TransactionType type;
 
-    @Column(name="transaction_date", nullable = false)
+    @Column(name = "transaction_date", nullable = false)
     private LocalDate transactionDate;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional=false)
-    @JoinColumn(name="user_id", nullable=false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional=true)
-    @JoinColumn(name="category_id", nullable=true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
     private Category category;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name="frequency", nullable = true)
-    private TransactionFrequency frequency;
-
-    @Column(name="end_date", nullable = true)
-    private LocalDate transactionEndDate;
-
-    @Column(name="recorrence", nullable = true)
-    private Boolean recorrence;
-
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "recurrence_id")
+    private Recurrence recurrence;
 }

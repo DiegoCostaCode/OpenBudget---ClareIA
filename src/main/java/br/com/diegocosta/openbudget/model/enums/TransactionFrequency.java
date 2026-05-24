@@ -1,11 +1,11 @@
 package br.com.diegocosta.openbudget.model.enums;
 
 public enum TransactionFrequency {
+
     DAILY("daily"),
     WEEKLY("weekly"),
     MONTHLY("monthly"),
     YEARLY("yearly");
-
 
     private final String value;
 

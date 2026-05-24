@@ -19,7 +19,7 @@ public class CategoryService {
     private final CategoryMapper categoryMapper;
     private final AuthService authService;
 
-    public Category findByNameAndUser(String name) {
+    public Category findByUser(String name) {
 
         User user = authService.getAutheticatedUser();
         
@@ -40,7 +40,7 @@ public class CategoryService {
                 .toList();
     }
 
-    public CategoryResponseDTO saveCategory(CategoryRequestDTO categoryRequestDTO){
+    public CategoryResponseDTO createCategory(CategoryRequestDTO categoryRequestDTO){
 
         User user = authService.getAutheticatedUser();
 

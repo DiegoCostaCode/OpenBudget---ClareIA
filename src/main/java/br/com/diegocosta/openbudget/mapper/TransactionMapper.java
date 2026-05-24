@@ -22,20 +22,17 @@ public class TransactionMapper implements IBaseMapper<Transaction, TransactionRe
 
         Transaction transaction = new Transaction();
 
-        if (dto.category() != null) {
-
-            Category category = categoryService.findByNameAndUser(dto.category());
-
-            transaction.setCategory(category);
-        }
-
         transaction.setAmount(dto.amount());
         transaction.setDescription(dto.description());
         transaction.setType(dto.type());
-        transaction.setFrequency(dto.frequency());
         transaction.setTransactionDate(dto.transactionDate());
-        transaction.setTransactionEndDate(dto.transactionEndDate());
-        transaction.setRecorrence(dto.recurrence());
+
+        if (dto.category() != null) {
+
+            Category category = categoryService.findByUser(dto.category());
+
+            transaction.setCategory(category);
+        }
 
         return transaction;
     }
@@ -54,10 +51,7 @@ public class TransactionMapper implements IBaseMapper<Transaction, TransactionRe
                 entity.getAmount(),
                 entity.getDescription(),
                 entity.getType(),
-                entity.getFrequency(),
                 entity.getTransactionDate(),
-                entity.getTransactionEndDate(),
-                entity.getRecorrence(),
                 category
                 );
     }

@@ -19,7 +19,7 @@ public class UserController {
     @PostMapping("/")
     public ResponseEntity<UserResponseDTO> createUser(@Valid @RequestBody UserRequestDTO userRequestDTO) {
 
-        UserResponseDTO userDto = userService.save(userRequestDTO);
+        UserResponseDTO userDto = userService.createUser(userRequestDTO);
 
         return new ResponseEntity<>(userDto, HttpStatus.CREATED);
     }

@@ -5,7 +5,6 @@ import br.com.diegocosta.openbudget.dto.category.CategoryResponseDTO;
 import br.com.diegocosta.openbudget.service.CategoryService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/category/")
+@RequestMapping("/category")
 @AllArgsConstructor
 public class CategoryController {
 
@@ -22,7 +21,7 @@ public class CategoryController {
     @PostMapping("/")
     public ResponseEntity<CategoryResponseDTO> saveCategory(@Valid @RequestBody CategoryRequestDTO categoryRequestDTO){
         return new ResponseEntity<>(
-                categoryService.saveCategory(categoryRequestDTO),
+                categoryService.createCategory(categoryRequestDTO),
                 HttpStatus.CREATED
         );
     }

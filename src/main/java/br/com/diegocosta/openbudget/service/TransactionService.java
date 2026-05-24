@@ -1,66 +1,205 @@
-package br.com.diegocosta.openbudget.service;
+    package br.com.diegocosta.openbudget.service;
+    
+    import br.com.diegocosta.openbudget.dto.transaction.projection.DailyBalanceResponseDTO;
+    import br.com.diegocosta.openbudget.dto.transaction.projection.MonthlyProjectionResponseDTO;
+    import br.com.diegocosta.openbudget.dto.transaction.TransactionRequestDTO;
+    import br.com.diegocosta.openbudget.dto.transaction.TransactionResponseDTO;
+    import br.com.diegocosta.openbudget.mapper.TransactionMapper;
+    import br.com.diegocosta.openbudget.model.Category;
+    import br.com.diegocosta.openbudget.model.Recurrence;
+    import br.com.diegocosta.openbudget.model.Transaction;
+    import br.com.diegocosta.openbudget.model.User;
+    import br.com.diegocosta.openbudget.model.enums.TransactionType;
+    import br.com.diegocosta.openbudget.repositories.CategoryRepository;
+    import br.com.diegocosta.openbudget.repositories.RecurrencesRepository;
+    import br.com.diegocosta.openbudget.repositories.TransactionRepository;
+    import jakarta.persistence.EntityNotFoundException;
+    import lombok.AllArgsConstructor;
+    import lombok.RequiredArgsConstructor;
+    import org.springframework.beans.factory.annotation.Value;
+    import org.springframework.stereotype.Service;
+    
+    import java.math.BigDecimal;
+    import java.time.LocalDate;
+    import java.time.temporal.TemporalAdjusters;
+    import java.util.ArrayList;
+    import java.util.List;
+    import java.util.Map;
+    import java.util.UUID;
+    import java.util.stream.Collectors;
+    
+    @Service
+    @RequiredArgsConstructor
+    public class TransactionService {
 
-import br.com.diegocosta.openbudget.dto.transaction.TransactionRequestDTO;
-import br.com.diegocosta.openbudget.dto.transaction.TransactionResponseDTO;
-import br.com.diegocosta.openbudget.mapper.TransactionMapper;
-import br.com.diegocosta.openbudget.model.Transaction;
-import br.com.diegocosta.openbudget.model.User;
-import br.com.diegocosta.openbudget.repositories.TransactionRepository;
-import lombok.AllArgsConstructor;
-import org.springframework.stereotype.Service;
+        @Value("${app.recurrence.projection-window-months}")
+        private int projectionWindowMonths;
+    
+        private final TransactionRepository transactionRepository;
+        private final RecurrencesRepository recurrencesRepository;
+        private final CategoryService categoryService;
+        private final TransactionMapper transactionMapper;
+        private final AuthService authService;
 
-import java.util.List;
+        public TransactionResponseDTO createTransaction(TransactionRequestDTO transactionRequestDTO){
+    
+            User user = authService.getAutheticatedUser();
+            Recurrence recurrence = null;
 
-@Service
-@AllArgsConstructor
-public class TransactionService {
-
-    private final TransactionRepository transactionRepository;
-    private final TransactionMapper transactionMapper;
-    private final AuthService authService;
-
-    private void validateRecurrence(TransactionRequestDTO dto) {
-
-        if (Boolean.TRUE.equals(dto.recurrence())) {
-
-            if (dto.frequency() == null){
-                throw new IllegalArgumentException(
-                        "Frequency is required for recurring transactions"
+            if (transactionRequestDTO.recurrence() != null){
+                recurrence = recurrencesRepository.findById(transactionRequestDTO.recurrence()).orElseThrow(
+                        ()-> new EntityNotFoundException("Recurrence record not found")
                 );
             }
 
-        } else {
+            Transaction transaction = transactionMapper.toEntity(transactionRequestDTO);
 
-            if (dto.frequency() != null || dto.transactionEndDate() != null){
-                throw new IllegalArgumentException(
-                        "Non-recurring transactions cannot have frequency or end date"
-                );
-            }
+            transaction.setRecurrence(recurrence);
+            transaction.setUser(user);
+    
+            transactionRepository.save(transaction);
+
+            return transactionMapper.toDTO(transaction);
         }
+
+        public TransactionResponseDTO updateTransaction(UUID transactionId, TransactionRequestDTO transactionRequestDTO){
+
+            User user = authService.getAutheticatedUser();
+
+            Category category = null;
+            Recurrence recurrence = null;
+
+            Transaction transaction = transactionRepository.findByIdAndUser_Id(transactionId, user.getId()).orElseThrow(
+                    ()-> new EntityNotFoundException("Transaction not found")
+            );
+
+            transaction.setAmount(transactionRequestDTO.amount());
+            transaction.setDescription(transactionRequestDTO.description());
+            transaction.setType(transactionRequestDTO.type());
+            transaction.setTransactionDate(transactionRequestDTO.transactionDate());
+
+            if (transactionRequestDTO.category() != null){
+                category = categoryService.findByUser(transactionRequestDTO.category());
+
+                transaction.setCategory(category);
+            }
+
+            if (transactionRequestDTO.recurrence() != null){
+                recurrence = recurrencesRepository.findById(transactionRequestDTO.recurrence()).orElseThrow(
+                        ()-> new EntityNotFoundException("Recurrence record not found")
+                );
+
+                transaction.setRecurrence(recurrence);
+            }
+
+            return transactionMapper.toDTO(transactionRepository.save(transaction));
+        }
+
+        public List<TransactionResponseDTO> findUsersTransactions(){
+    
+            User user = authService.getAutheticatedUser();
+    
+            return transactionRepository.findByUser_Id(user.getId())
+                    .stream()
+                    .map(transaction -> transactionMapper.toDTO(transaction))
+                    .toList();
+        }
+
+        private Transaction findTransactionById(UUID transactionId){
+
+            User user = authService.getAutheticatedUser();
+
+            return transactionRepository.findByIdAndUser_Id(transactionId, user.getId()).orElseThrow(
+                    ()-> new EntityNotFoundException("Transaction not found")
+            );
+        }
+
+        public void deleteTransaction(UUID transactionId){
+
+            Transaction transaction = findTransactionById(transactionId);
+
+            transactionRepository.delete(transaction);
+        }
+
+        public Transaction existsByRecurrenceAndTransactionDate(UUID recurrenceId, LocalDate transactionDate){
+            return transactionRepository.findByRecurrence_IdAndTransactionDate(
+                    recurrenceId,
+                    transactionDate
+            ).orElse(null);
+        }
+
+        private BigDecimal getUserCurrentBalance(UUID user){
+            return sumTransactions(user, null, LocalDate.now());
+        }
+    
+        private BigDecimal sumTransactions(UUID user_id, LocalDate from, LocalDate to){
+    
+            List<Transaction> transactions = transactionRepository.findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc(
+                    user_id,
+                    from,
+                    to
+            );
+    
+            return transactions.stream()
+                    .map(transaction -> {
+    
+                        if(transaction.getType() == TransactionType.EXPENSE) {
+                            return transaction.getAmount().negate();
+                        }
+                        return transaction.getAmount();
+                    })
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        };
+    
+        public MonthlyProjectionResponseDTO generateMonthlyProjection() {
+
+            User user = authService.getAutheticatedUser();
+
+            LocalDate fromTheStartOfMonth = LocalDate.now().with(TemporalAdjusters.firstDayOfMonth());
+            LocalDate untillTheDateInRangeOf = fromTheStartOfMonth.plusMonths(this.projectionWindowMonths);
+    
+            List<Transaction> allTransactionsFound = transactionRepository
+                    .findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc(
+                            user.getId(),
+                            fromTheStartOfMonth,
+                            untillTheDateInRangeOf
+                    );
+    
+            Map<LocalDate, List<Transaction>> transactionsByDay = allTransactionsFound.stream()
+                    .collect(Collectors.groupingBy(Transaction::getTransactionDate));
+    
+            List<DailyBalanceResponseDTO> days = new ArrayList<>();
+            BigDecimal runningBalance = getUserCurrentBalance(user.getId());
+            int lastMonthRecord = 0;
+    
+            for (LocalDate date = fromTheStartOfMonth.withDayOfMonth(1); !date.isAfter(untillTheDateInRangeOf); date = date.plusDays(1)) {
+
+                if (date.getMonthValue() != lastMonthRecord) {
+                    runningBalance = runningBalance.subtract(runningBalance);
+                }
+    
+                List<Transaction> dayTransactions = transactionsByDay.getOrDefault(date, List.of());
+    
+                for (Transaction t : dayTransactions) {
+                    runningBalance = t.getType() == TransactionType.EXPENSE
+                            ? runningBalance.subtract(t.getAmount())
+                            : runningBalance.add(t.getAmount());
+                }
+    
+                List<TransactionResponseDTO> transactionResponses = dayTransactions.stream()
+                        .map(transactionMapper::toDTO)
+                        .toList();
+    
+                days.add(new DailyBalanceResponseDTO(
+                        date,
+                        runningBalance,
+                        transactionResponses)
+                );
+
+                lastMonthRecord = date.getMonthValue();
+            }
+    
+            return new MonthlyProjectionResponseDTO(days);
+        }
+
     }
-
-    public List<TransactionResponseDTO> findUsersTransactions(){
-
-        User user = authService.getAutheticatedUser();
-
-        return transactionRepository.findByUser_Id(user.getId())
-                .stream()
-                .map(transaction -> transactionMapper.toDTO(transaction))
-                .toList();
-    }
-
-    public TransactionResponseDTO saveTransaction(TransactionRequestDTO transactionRequestDTO){
-
-        validateRecurrence(transactionRequestDTO);
-
-        User user = authService.getAutheticatedUser();
-
-        Transaction transaction = transactionMapper.toEntity(transactionRequestDTO);
-
-        transaction.setUser(user);
-
-        transactionRepository.save(transaction);
-
-        return transactionMapper.toDTO(transaction);
-    }
-}

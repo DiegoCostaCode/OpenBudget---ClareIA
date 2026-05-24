@@ -27,7 +27,7 @@ public class UserService {
         return users.orElseThrow(() -> new UsernameNotFoundException("User" + email + "not found"));
     }
 
-    public UserResponseDTO save(UserRequestDTO userRequestDTO) {
+    public UserResponseDTO createUser(UserRequestDTO userRequestDTO) {
 
         if (userRepository.findByEmail(userRequestDTO.email()).isPresent()) {
             throw new RuntimeException("User " + userRequestDTO.email() + " already exists");
@@ -37,8 +37,8 @@ public class UserService {
 
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
-        User userSaved = userRepository.save(user);
+        userRepository.save(user);
 
-        return userMapper.toDTO(userSaved);
+        return userMapper.toDTO(user);
     }
 }
