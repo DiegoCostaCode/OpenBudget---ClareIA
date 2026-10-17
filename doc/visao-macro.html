@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visão Macro — OpenBudget (ClareIA)</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --card-border: #30363d;
+      --text-main: #c9d1d9;
+      --text-bright: #f0f6fc;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-subtle: rgba(56, 139, 253, 0.15);
+      --success: #3fb950;
+      --warning: #d29922;
+      --warning-bg: rgba(210, 153, 34, 0.15);
+      --danger: #f85149;
+      --code-bg: #21262d;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      padding: 2.5rem 1rem;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header {
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    h1 {
+      color: var(--text-bright);
+      font-size: 2.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: var(--accent-subtle);
+      color: var(--accent);
+      border: 1px solid rgba(56, 139, 253, 0.3);
+    }
+    .tagline {
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      font-size: 1.1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+      margin: 1.5rem 0;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+    }
+    .card h3 {
+      color: var(--text-bright);
+      margin-bottom: 0.5rem;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .alert-card {
+      background: var(--warning-bg);
+      border-color: rgba(210, 153, 34, 0.4);
+      margin: 1.5rem 0;
+    }
+    .alert-card h3 {
+      color: var(--warning);
+    }
+    section {
+      margin: 2.5rem 0;
+    }
+    h2 {
+      color: var(--text-bright);
+      font-size: 1.5rem;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .mermaid-box {
+      background: #111418;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      overflow-x: auto;
+      text-align: center;
+      margin: 1.5rem 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0;
+      background: var(--card-bg);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+    }
+    th, td {
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 0.95rem;
+    }
+    th {
+      background: #1c2128;
+      color: var(--text-bright);
+      font-weight: 600;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    code {
+      background: var(--code-bg);
+      color: var(--accent);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.88em;
+      font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+    }
+    .method {
+      font-weight: bold;
+      font-size: 0.8rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 4px;
+    }
+    .method.post { background: rgba(63, 185, 80, 0.2); color: var(--success); }
+    .method.get { background: rgba(88, 166, 255, 0.2); color: var(--accent); }
+    .method.put { background: rgba(210, 153, 34, 0.2); color: var(--warning); }
+    .method.delete { background: rgba(248, 81, 73, 0.2); color: var(--danger); }
+    footer {
+      border-top: 1px solid var(--card-border);
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>OpenBudget <span class="badge">ClareIA</span></h1>
+      <p class="tagline">Ecossistema de gestão financeira pessoal com motor de recorrências automáticas e projeção de fluxo de caixa.</p>
+    </header>
+
+    <section>
+      <h2>🎯 Propósito do Projeto</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>📈 Previsibilidade de Caixa</h3>
+          <p>Antecipa receitas e despesas com motor de cálculo que projeta a liquidez diária do usuário em uma janela de até <strong>12 meses</strong>.</p>
+        </div>
+        <div class="card">
+          <h3>🔁 Automação por Recorrência</h3>
+          <p>Lançamento automatizado de gastos e receitas repetitivas (diárias, semanais, mensais e anuais) reduzindo esforço manual.</p>
+        </div>
+        <div class="card">
+          <h3>🔒 Segurança & Isolamento</h3>
+          <p>Arquitetura multi-tenant lógica por usuário. Autenticação stateless com JWT encapsulado em <strong>cookie HttpOnly</strong> (anti-XSS).</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>🏛️ Arquitetura do Sistema</h2>
+      <div class="mermaid-box">
+        <pre class="mermaid">
+graph LR
+    Client["Angular Frontend<br/>:4200"] -->|HTTP + Cookie| Filter["JwtAuthenticationFilter"]
+    Filter --> Security["Spring Security<br/>(Stateless / CORS)"]
+    Security --> Controllers["Controllers REST<br/>/auth, /users, /category..."]
+    Controllers --> Services["Services de Domínio<br/>RecurrenceService, TransactionService..."]
+    Services --> Repos["Spring Data JPA"]
+    Repos --> DB[("PostgreSQL")]
+        </pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>📊 Modelo de Dados & Relacionamentos</h2>
+      <p style="color: var(--text-muted); margin-bottom: 0.5rem;">Todas as entidades herdam de <code>BaseEntity</code> com ID do tipo <strong>UUID</strong> e timestamps automáticos.</p>
+      <div class="mermaid-box">
+        <pre class="mermaid">
+erDiagram
+    users ||--o{ category : "cadastra"
+    users ||--o{ recurrences : "agenda"
+    users ||--o{ transactions : "realiza"
+    category |o--o{ recurrences : "classifica"
+    category |o--o{ transactions : "classifica"
+    recurrences ||--o{ transactions : "gera em cascata"
+
+    users {
+        UUID id PK
+        VARCHAR name
+        VARCHAR e_mail UK
+        VARCHAR password
+    }
+
+    category {
+        UUID id PK
+        VARCHAR name UK
+        UUID user_id FK
+    }
+
+    recurrences {
+        UUID id PK
+        NUMERIC amount
+        VARCHAR description
+        VARCHAR type
+        VARCHAR frequency
+        DATE start_date
+        BIGINT ocurrences
+    }
+
+    transactions {
+        UUID id PK
+        NUMERIC amount
+        VARCHAR description
+        SMALLINT type
+        DATE transaction_date
+        UUID user_id FK
+        UUID recurrence_id FK
+    }
+        </pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>🔌 Matriz de Endpoints (API REST)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Método</th>
+            <th>Endpoint</th>
+            <th>Escopo</th>
+            <th>Descrição</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td><code>/users/</code></td>
+            <td>Público</td>
+            <td>Cadastro de novo usuário</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td><code>/auth/</code></td>
+            <td>Público</td>
+            <td>Login com e-mail/senha. Retorna cookie <code>acessToken</code></td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td><code>/auth/</code></td>
+            <td>Autenticado</td>
+            <td>Retorna perfil do usuário logado (me)</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td><code>/category/</code></td>
+            <td>Autenticado</td>
+            <td>Cadastra nova categoria</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td><code>/category/</code></td>
+            <td>Autenticado</td>
+            <td>Lista categorias do usuário logado</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td><code>/transaction/</code></td>
+            <td>Autenticado</td>
+            <td>Cria transação avulsa</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td><code>/transaction/</code></td>
+            <td>Autenticado</td>
+            <td>Lista transações do usuário</td>
+          </tr>
+          <tr>
+            <td><span class="method put">PUT</span></td>
+            <td><code>/transaction/{id}</code></td>
+            <td>Autenticado</td>
+            <td>Atualiza dados da transação</td>
+          </tr>
+          <tr>
+            <td><span class="method delete">DELETE</span></td>
+            <td><code>/transaction/{id}</code></td>
+            <td>Autenticado</td>
+            <td>Exclui transação</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td><code>/transaction/generateview/</code></td>
+            <td>Autenticado</td>
+            <td>Gera projeção e saldo diário em janela de 12 meses</td>
+          </tr>
+          <tr>
+            <td><span class="method post">POST</span></td>
+            <td><code>/recurrence/</code></td>
+            <td>Autenticado</td>
+            <td>Cria regra de recorrência e gera transações futuras</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td><code>/recurrence/</code></td>
+            <td>Autenticado</td>
+            <td>Lista recorrências cadastradas</td>
+          </tr>
+          <tr>
+            <td><span class="method get">GET</span></td>
+            <td><code>/recurrence/{id}</code></td>
+            <td>Autenticado</td>
+            <td>Busca detalhes de uma recorrência</td>
+          </tr>
+          <tr>
+            <td><span class="method delete">DELETE</span></td>
+            <td><code>/recurrence/{id}</code></td>
+            <td>Autenticado</td>
+            <td>Exclui recorrência e remove transações associadas</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>⚠️ Pontos de Atenção & Roadmap Técnico</h2>
+      <div class="card alert-card">
+        <h3>Diagnóstico do Código Atual</h3>
+        <ul style="padding-left: 1.25rem; margin-top: 0.5rem; line-height: 1.8;">
+          <li><strong>Unicidade de Categoria:</strong> Atualmente <code>category.name</code> é único globalmente. Recomenda-se chave composta (<code>name + user_id</code>).</li>
+          <li><strong>Validação em Transações:</strong> O endpoint <code>PUT /transaction/{id}</code> possui anotação <code>@Valid</code> no path e não no corpo da requisição.</li>
+          <li><strong>Consistência de Enums:</strong> <code>Transaction.type</code> é armazenado como ordinal numérico, enquanto <code>Recurrence.type</code> é string.</li>
+          <li><strong>Tratamento de Exceções:</strong> <code>GlobalExceptionHandler</code> necessita da implementação de handlers para padronizar erros 400, 404 e 409.</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      Documento gerado automaticamente para o projeto OpenBudget (ClareIA) • Stack: Spring Boot 4.0.6 / Java 21 / PostgreSQL
+    </footer>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {
+        darkMode: true,
+        background: '#111418',
+        primaryColor: '#1f6feb',
+        primaryTextColor: '#f0f6fc',
+        lineColor: '#58a6ff'
+      }
+    });
+  </script>
+</body>
+</html>
