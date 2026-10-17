@@ -1,10 +1,12 @@
 package br.com.diegocosta.openbudget.service;
 
-import br.com.diegocosta.openbudget.config.JwtService;
+import br.com.diegocosta.openbudget.config.JwtTokenProvider;
 import br.com.diegocosta.openbudget.dto.login.LoginRequestDTO;
 import br.com.diegocosta.openbudget.dto.login.LoginResponseDTO;
 import br.com.diegocosta.openbudget.model.User;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -13,12 +15,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class AuthService {
 
+    @Value("${api.security.token.acess-token-expiration}")
+    private Long acessTokenExpiration;
 
     private final AuthenticationManager authenticationManager;
-    private final JwtService jwtService;
+    private final JwtTokenProvider jwtTokenProvider;
 
     public User getAutheticatedUser(){
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -26,7 +30,7 @@ public class AuthService {
         return (User) authentication.getPrincipal();
     }
 
-    public LoginResponseDTO login(LoginRequestDTO loginRequestDTO){
+    public ResponseCookie login(LoginRequestDTO loginRequestDTO){
 
         try {
 
@@ -39,14 +43,23 @@ public class AuthService {
 
             User user = (User) authentication.getPrincipal();
 
-            String token = jwtService.generateToken(user);
+            String token = jwtTokenProvider.generateToken(user);
 
-            return new LoginResponseDTO(token);
+            return buildAcessCookie(token);
 
         } catch (BadCredentialsException e) {
-
             throw new RuntimeException("Invalid username or password");
         }
+    }
+
+    public ResponseCookie buildAcessCookie(String token){
+        return ResponseCookie.from("acessToken", token)
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .maxAge(acessTokenExpiration)
+                .sameSite("Lax")
+                .build();
     }
 
 

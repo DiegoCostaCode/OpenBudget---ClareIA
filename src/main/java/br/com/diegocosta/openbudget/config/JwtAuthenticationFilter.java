@@ -2,6 +2,7 @@ package br.com.diegocosta.openbudget.config;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
@@ -19,7 +20,7 @@ import java.io.IOException;
 public class JwtAuthenticationFilter
         extends OncePerRequestFilter {
 
-    private final JwtService jwtService;
+    private final JwtTokenProvider jwtTokenProvider;
     private final UserDetailsService userDetailsService;
 
     @Override
@@ -29,35 +30,44 @@ public class JwtAuthenticationFilter
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        String authHeader =
-                request.getHeader("Authorization");
+        String token = extractTokenFromCookie(request);
 
-        if (authHeader == null ||
-                !authHeader.startsWith("Bearer ")) {
+        if (token != null && jwtTokenProvider.validateToken(token)) {
 
-            filterChain.doFilter(request, response);
-            return;
+            String email =
+                    jwtTokenProvider.getUsername(token);
+
+            UserDetails user =
+                    userDetailsService.loadUserByUsername(email);
+
+            UsernamePasswordAuthenticationToken authentication =
+                    new UsernamePasswordAuthenticationToken(
+                            user,
+                            null,
+                            user.getAuthorities()
+                    );
+
+            SecurityContextHolder
+                    .getContext()
+                    .setAuthentication(authentication);
         }
 
-        String token =
-                authHeader.replace("Bearer ", "");
-
-        String email =
-                jwtService.validateToken(token);
-
-        UserDetails user =
-                userDetailsService.loadUserByUsername(email);
-
-        UsernamePasswordAuthenticationToken authentication =
-                new UsernamePasswordAuthenticationToken(
-                        user,
-                        null,
-                        user.getAuthorities()
-                );
-
-        SecurityContextHolder.getContext()
-                .setAuthentication(authentication);
-
         filterChain.doFilter(request, response);
+    }
+
+    private String extractTokenFromCookie(HttpServletRequest request) {
+
+        if (request.getCookies() == null) {
+            return null;
+        }
+
+        for (Cookie cookie : request.getCookies()) {
+
+            if(cookie.getName().equals("acessToken")) {
+                return cookie.getValue();
+            }
+        }
+
+        return null;
     }
 }
