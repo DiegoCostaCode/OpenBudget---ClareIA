@@ -6,16 +6,12 @@ Levantado na análise do commit `7335fc5`. Ao corrigir um item, **remova-o daqui
 
 | # | Onde | Problema | Correção sugerida |
 |---|---|---|---|
-| S1 | `TransactionService.createTransaction` / `updateTransaction` | `recurrencesRepository.findById(...)` **sem escopo de usuário** → dá pra vincular transação à recorrência de outro usuário | `findByIdAndUser_Id(id, user.getId())` |
 | S2 | `AuthService.buildAcessCookie` | `secure(false)` | parametrizar por profile/env |
-| S3 | `GlobalExceptionHandler` vazio | `RuntimeException` vira erro genérico; como `/error` não está em `permitAll`, erros podem chegar como **401/403** em vez de 400/404/409 | implementar handlers (`MethodArgumentNotValidException`, `EntityNotFoundException`, `RuntimeException`) e/ou liberar `/error` |
-| S4 | `User.getUsername()` | retorna `""` em vez do e-mail | `return email;` |
 
 ## 🟠 Bugs funcionais
 
 | # | Onde | Problema |
 |---|---|---|
-| B2 | `Category.name` `unique = true` | unicidade **global**: dois usuários não podem ter categoria com mesmo nome. Deveria ser `@UniqueConstraint(columnNames = {"name","user_id"})` |
 | B3 | `Transaction.type` sem `@Enumerated(EnumType.STRING)` | gravado como ORDINAL (inconsistente com `recurrences.type`). Mudar exige migrar dados existentes |
 | B4 | `TransactionService.getUserCurrentBalance` | chama `...TransactionDateBetween(user, null, now)` — `null` em `Between` não funciona como "sem limite" |
 | B5 | `generateProjection` | saldo zera a cada mês; saldo inicial descartado (ver features-and-api.md). Confirmar com o dono se é intencional antes de "corrigir" |

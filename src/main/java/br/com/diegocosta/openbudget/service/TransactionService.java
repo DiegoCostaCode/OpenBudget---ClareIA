@@ -45,7 +45,7 @@
             Recurrence recurrence = null;
 
             if (transactionRequestDTO.recurrence() != null){
-                recurrence = recurrencesRepository.findById(transactionRequestDTO.recurrence()).orElseThrow(
+                recurrence = recurrencesRepository.findByIdAndUser_Id(transactionRequestDTO.recurrence(), user.getId()).orElseThrow(
                         ()-> new EntityNotFoundException("Recurrence record not found")
                 );
             }
@@ -83,7 +83,7 @@
             }
 
             if (transactionRequestDTO.recurrence() != null){
-                recurrence = recurrencesRepository.findById(transactionRequestDTO.recurrence()).orElseThrow(
+                recurrence = recurrencesRepository.findByIdAndUser_Id(transactionRequestDTO.recurrence(), user.getId()).orElseThrow(
                         ()-> new EntityNotFoundException("Recurrence record not found")
                 );
 
