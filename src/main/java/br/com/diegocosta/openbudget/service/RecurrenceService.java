@@ -4,6 +4,7 @@ import br.com.diegocosta.openbudget.dto.recurrence.RecurrenceRequestDTO;
 import br.com.diegocosta.openbudget.dto.recurrence.RecurrenceResponseDTO;
 import br.com.diegocosta.openbudget.dto.transaction.TransactionRequestDTO;
 import br.com.diegocosta.openbudget.mapper.RecurrenceMapper;
+import br.com.diegocosta.openbudget.model.Category;
 import br.com.diegocosta.openbudget.model.Recurrence;
 import br.com.diegocosta.openbudget.model.Transaction;
 import br.com.diegocosta.openbudget.model.User;
@@ -11,13 +12,14 @@ import br.com.diegocosta.openbudget.repositories.RecurrencesRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cglib.core.Local;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -30,6 +32,7 @@ public class RecurrenceService {
     private final RecurrencesRepository recurrencesRepository;
     private final RecurrenceMapper recurrenceMapper;
     private final TransactionService transactionService;
+    private final CategoryService categoryService;
     private final AuthService authService;
 
     private void generateTransactions(Recurrence recurrence) {
@@ -41,6 +44,10 @@ public class RecurrenceService {
         }
 
         LocalDate current = recurrence.getStartDate();
+
+        String categoryName = Optional.ofNullable(recurrence.getCategory())
+                .map(Category::getName)
+                .orElse(null);
 
         while (!current.isAfter(limit)) {
 
@@ -57,7 +64,7 @@ public class RecurrenceService {
                             recurrence.getDescription(),
                             recurrence.getType(),
                             current,
-                            recurrence.getCategory().getName(),
+                            categoryName,
                             recurrence.getId()
                     );
 
@@ -117,6 +124,72 @@ public class RecurrenceService {
         recurrencesRepository.save(recurrence);
 
         generateTransactions(recurrence);
+
+        recurrencesRepository.flush();
+
+        return recurrenceMapper.toDTO(recurrence);
+    }
+
+    @Transactional
+    public RecurrenceResponseDTO updateRecurrence(UUID recurrenceId, RecurrenceRequestDTO requestDTO){
+
+        Recurrence recurrence = findRecurrenceById(recurrenceId);
+
+        // Detecta se houve alteração na grade de datas/calendário
+        boolean scheduleChanged = !recurrence.getFrequency().equals(requestDTO.frequency())
+                || !recurrence.getStartDate().equals(requestDTO.startDate())
+                || !Objects.equals(recurrence.getOccurrences(), requestDTO.occurrences());
+
+        // Atualiza campos da entidade Recurrence
+        recurrence.setAmount(requestDTO.amount());
+        recurrence.setDescription(requestDTO.description());
+        recurrence.setType(requestDTO.type());
+        recurrence.setFrequency(requestDTO.frequency());
+        recurrence.setStartDate(requestDTO.startDate());
+        recurrence.setOccurrences(requestDTO.occurrences());
+
+        Category category = null;
+        if (requestDTO.category() != null) {
+            category = categoryService.findByUser(requestDTO.category());
+            recurrence.setCategory(category);
+        } else {
+            recurrence.setCategory(null);
+        }
+
+        recurrence.advanceNextExecutionDate();
+
+        if (scheduleChanged) {
+            // Caso 1: Calendário mudou (datas/frequência/parcelas alteradas).
+            // Limpa transações futuras e regera a grade de parcelas dentro da janela de projeção.
+            transactionService.deleteFutureTransactionsByRecurrence(recurrenceId, LocalDate.now());
+            recurrence.getTransactions().removeIf(t -> !t.getTransactionDate().isBefore(LocalDate.now()));
+
+            recurrencesRepository.save(recurrence);
+            generateTransactions(recurrence);
+        } else {
+            // Caso 2: Apenas valor, descrição, tipo ou categoria mudou (mesmo calendário).
+            // Faz UPDATE em lote direto nas transações existentes a partir de hoje (preserva os UUIDs e reduz I/O).
+            transactionService.updateFutureTransactionsByRecurrence(
+                    recurrenceId,
+                    LocalDate.now(),
+                    requestDTO.amount(),
+                    requestDTO.description(),
+                    requestDTO.type(),
+                    category
+            );
+
+            // Sincroniza também a lista em memória da entidade
+            for (Transaction t : recurrence.getTransactions()) {
+                if (!t.getTransactionDate().isBefore(LocalDate.now())) {
+                    t.setAmount(requestDTO.amount());
+                    t.setDescription(requestDTO.description());
+                    t.setType(requestDTO.type());
+                    t.setCategory(category);
+                }
+            }
+
+            recurrencesRepository.save(recurrence);
+        }
 
         recurrencesRepository.flush();
 

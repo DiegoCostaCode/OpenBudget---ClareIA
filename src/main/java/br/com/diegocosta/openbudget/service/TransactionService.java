@@ -10,11 +10,9 @@
     import br.com.diegocosta.openbudget.model.Transaction;
     import br.com.diegocosta.openbudget.model.User;
     import br.com.diegocosta.openbudget.model.enums.TransactionType;
-    import br.com.diegocosta.openbudget.repositories.CategoryRepository;
     import br.com.diegocosta.openbudget.repositories.RecurrencesRepository;
     import br.com.diegocosta.openbudget.repositories.TransactionRepository;
     import jakarta.persistence.EntityNotFoundException;
-    import lombok.AllArgsConstructor;
     import lombok.RequiredArgsConstructor;
     import org.springframework.beans.factory.annotation.Value;
     import org.springframework.stereotype.Service;
@@ -128,6 +126,23 @@
             ).orElse(null);
         }
 
+        public void deleteFutureTransactionsByRecurrence(UUID recurrenceId, LocalDate fromDate){
+            transactionRepository.deleteByRecurrence_IdAndTransactionDateGreaterThanEqual(recurrenceId, fromDate);
+        }
+
+        public void updateFutureTransactionsByRecurrence(UUID recurrenceId, LocalDate fromDate, BigDecimal amount, String description, TransactionType type, Category category){
+            List<Transaction> futureTransactions = transactionRepository.findByRecurrence_IdAndTransactionDateGreaterThanEqual(recurrenceId, fromDate);
+
+            for (Transaction t : futureTransactions) {
+                t.setAmount(amount);
+                t.setDescription(description);
+                t.setType(type);
+                t.setCategory(category);
+            }
+
+            transactionRepository.saveAll(futureTransactions);
+        }
+
         private BigDecimal getUserCurrentBalance(UUID user){
             return sumTransactions(user, null, LocalDate.now());
         }
@@ -151,11 +166,11 @@
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
         };
     
-        public MonthlyProjectionResponseDTO generateMonthlyProjection() {
+        public MonthlyProjectionResponseDTO generateProjection() {
 
             User user = authService.getAutheticatedUser();
 
-            LocalDate fromTheStartOfMonth = LocalDate.now().with(TemporalAdjusters.firstDayOfMonth());
+            LocalDate fromTheStartOfMonth = user.getCreatedAt().toLocalDate().with(TemporalAdjusters.firstDayOfMonth());
             LocalDate untillTheDateInRangeOf = fromTheStartOfMonth.plusMonths(this.projectionWindowMonths);
     
             List<Transaction> allTransactionsFound = transactionRepository
