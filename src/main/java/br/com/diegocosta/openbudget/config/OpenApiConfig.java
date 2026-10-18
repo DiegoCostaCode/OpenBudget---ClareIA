@@ -45,7 +45,8 @@ public class OpenApiConfig {
                         new Tag().name("Users").description("User registration and account lifecycle management"),
                         new Tag().name("Categories").description("User-defined financial categories for organizing transactions and recurrences"),
                         new Tag().name("Transactions").description("Single financial operations (income and expenses) and cash flow balance projection"),
-                        new Tag().name("Recurrences").description("Recurring payment schedules with automatic transaction generation")
+                        new Tag().name("Recurrences").description("Recurring payment schedules with automatic transaction generation"),
+                        new Tag().name("Savings").description("Monthly financial closings, savings statement, and accumulated wealth reserve")
                 ))
                 .components(new Components()
                         .addSecuritySchemes(COOKIE_AUTH, new SecurityScheme()

@@ -22,6 +22,8 @@ automaticamente — `/category` ≠ `/category/`).
 | GET | `/recurrence/{id}` | ✔ | — | 200 / 404 texto |
 | PUT | `/recurrence/{id}` | ✔ | `RecurrenceRequestDTO` | 200 `RecurrenceResponseDTO` (atualiza transações $\ge$ hoje) |
 | DELETE | `/recurrence/{id}` | ✔ | — | 200 texto (apaga transações geradas em cascata) |
+| GET | `/savings/history/` | ✔ | — | 200 `List<MonthlyClosingResponseDTO>` (extrato on-demand) |
+| GET | `/savings/summary/` | ✔ | — | 200 `SavingsSummaryResponseDTO` (resumo de patrimônio) |
 | GET | `/swagger-ui/**`, `/v3/api-docs/**` | público | — | docs |
 
 ### Payloads

@@ -14,7 +14,6 @@ Levantado na análise do commit `7335fc5`. Ao corrigir um item, **remova-o daqui
 |---|---|---|
 | B3 | `Transaction.type` sem `@Enumerated(EnumType.STRING)` | gravado como ORDINAL (inconsistente com `recurrences.type`). Mudar exige migrar dados existentes |
 | B4 | `TransactionService.getUserCurrentBalance` | chama `...TransactionDateBetween(user, null, now)` — `null` em `Between` não funciona como "sem limite" |
-| B5 | `generateProjection` | saldo zera a cada mês; saldo inicial descartado (ver features-and-api.md). Confirmar com o dono se é intencional antes de "corrigir" |
 | B6 | `TransactionController.updateTransaction` | `@Valid` está no `@PathVariable`, não no `@RequestBody` → body do PUT **não é validado** |
 | B7 | `createRecurrence` | lista `recurrence.getTransactions()` em memória não recebe as transações geradas → resposta do POST pode vir com `transactions: []` |
 | B8 | `CategoryService.findByUser` | lança `RuntimeException("Category not found")` em vez de `EntityNotFoundException` |
