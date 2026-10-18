@@ -132,9 +132,12 @@ public class TransactionController {
             )
     })
     @GetMapping("/generateview/")
-    public ResponseEntity<MonthlyProjectionResponseDTO> generateView(){
+    public ResponseEntity<MonthlyProjectionResponseDTO> generateView(
+            @Parameter(description = "Number of days to project ahead (e.g. 30, 90, 365)", example = "30")
+            @RequestParam(defaultValue = "30") int days
+    ){
         return ResponseEntity.ok(
-                transactionService.generateProjection()
+                transactionService.generateProjection(days)
         );
     }
 

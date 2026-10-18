@@ -64,8 +64,10 @@ public class RecurrenceMapper implements IBaseMapper<Recurrence, RecurrenceReque
                 entity.getAmount(),
                 entity.getDescription(),
                 entity.getType(),
+                entity.getFrequency(),
                 entity.getStartDate(),
                 entity.getEndDate(),
+                entity.getOccurrences(),
                 category,
                 transactionsDto
         );

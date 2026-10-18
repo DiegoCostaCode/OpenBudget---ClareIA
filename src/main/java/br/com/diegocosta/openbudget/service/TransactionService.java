@@ -76,10 +76,12 @@
             transaction.setType(transactionRequestDTO.type());
             transaction.setTransactionDate(transactionRequestDTO.transactionDate());
 
-            if (transactionRequestDTO.category() != null){
+            if (transactionRequestDTO.category() != null && !transactionRequestDTO.category().isBlank()){
                 category = categoryService.findByUser(transactionRequestDTO.category());
 
                 transaction.setCategory(category);
+            } else {
+                transaction.setCategory(null);
             }
 
             if (transactionRequestDTO.recurrence() != null){
@@ -167,11 +169,21 @@
         };
     
         public MonthlyProjectionResponseDTO generateProjection() {
+            return generateProjection(30);
+        }
+
+        public MonthlyProjectionResponseDTO generateProjection(int days) {
 
             User user = authService.getAutheticatedUser();
 
+            int safeDays = days > 0 ? days : 30;
+
             LocalDate fromTheStartOfMonth = user.getCreatedAt().toLocalDate().with(TemporalAdjusters.firstDayOfMonth());
-            LocalDate untillTheDateInRangeOf = fromTheStartOfMonth.plusMonths(this.projectionWindowMonths);
+            LocalDate untillTheDateInRangeOf = LocalDate.now().plusDays(safeDays);
+
+            if (untillTheDateInRangeOf.isBefore(fromTheStartOfMonth)) {
+                untillTheDateInRangeOf = fromTheStartOfMonth.plusDays(safeDays);
+            }
     
             List<Transaction> allTransactionsFound = transactionRepository
                     .findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc(
@@ -183,7 +195,7 @@
             Map<LocalDate, List<Transaction>> transactionsByDay = allTransactionsFound.stream()
                     .collect(Collectors.groupingBy(Transaction::getTransactionDate));
     
-            List<DailyBalanceResponseDTO> days = new ArrayList<>();
+            List<DailyBalanceResponseDTO> daysList = new ArrayList<>();
             BigDecimal runningBalance = getUserCurrentBalance(user.getId());
             int lastMonthRecord = 0;
     
@@ -205,7 +217,7 @@
                         .map(transactionMapper::toDTO)
                         .toList();
     
-                days.add(new DailyBalanceResponseDTO(
+                daysList.add(new DailyBalanceResponseDTO(
                         date,
                         runningBalance,
                         transactionResponses)
@@ -214,7 +226,7 @@
                 lastMonthRecord = date.getMonthValue();
             }
     
-            return new MonthlyProjectionResponseDTO(days);
+            return new MonthlyProjectionResponseDTO(daysList);
         }
 
     }

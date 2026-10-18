@@ -30,7 +30,6 @@ Levantado na análise do commit `7335fc5`. Ao corrigir um item, **remova-o daqui
 - `TransactionService.java` tem todo o conteúdo indentado com 4 espaços extras.
 - `;` soltos após métodos (`RecurrenceController.getRecurrence`, `TransactionService.sumTransactions`).
 - `LoginResponseDTO` não é usado (token vai no cookie).
-- `RecurrenceResponseDTO` não expõe `frequency` nem `occurrences`.
 - Mappers dependem de `CategoryService` (lookup em banco dentro do mapper) — acoplamento; mantenha o padrão por consistência ou refatore tudo junto.
 - Testes: apenas `contextLoads` (exige banco real). Sem testes unitários/integração; sem Testcontainers.
 - `README.md` praticamente vazio.

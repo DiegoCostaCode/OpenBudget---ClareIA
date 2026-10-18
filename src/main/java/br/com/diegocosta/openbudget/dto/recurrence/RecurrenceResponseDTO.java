@@ -2,6 +2,7 @@ package br.com.diegocosta.openbudget.dto.recurrence;
 
 import br.com.diegocosta.openbudget.dto.category.CategoryResponseDTO;
 import br.com.diegocosta.openbudget.dto.transaction.TransactionResponseDTO;
+import br.com.diegocosta.openbudget.model.enums.TransactionFrequency;
 import br.com.diegocosta.openbudget.model.enums.TransactionType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -24,11 +25,17 @@ public record RecurrenceResponseDTO(
     @Schema(description = "Transaction type (INCOME or EXPENSE)", example = "EXPENSE")
     TransactionType type,
 
+    @Schema(description = "Frequency of recurrence (DAILY, WEEKLY, MONTHLY, YEARLY)", example = "MONTHLY")
+    TransactionFrequency frequency,
+
     @Schema(description = "Start date of the schedule", example = "2026-11-01")
     LocalDate startDate,
 
     @Schema(description = "Calculated final occurrence date (null if infinite occurrences)", example = "2027-10-01", nullable = true)
     LocalDate endDate,
+
+    @Schema(description = "Total number of scheduled occurrences (null if continuous)", example = "12", nullable = true)
+    Long occurrences,
 
     @Schema(description = "Associated category", nullable = true)
     CategoryResponseDTO category,
