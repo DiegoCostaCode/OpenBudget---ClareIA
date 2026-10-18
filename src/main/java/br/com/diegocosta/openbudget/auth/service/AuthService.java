@@ -1,0 +1,64 @@
+package br.com.diegocosta.openbudget.auth.service;
+
+import br.com.diegocosta.openbudget.auth.config.JwtTokenProvider;
+import br.com.diegocosta.openbudget.auth.dto.login.LoginRequestDTO;
+import br.com.diegocosta.openbudget.auth.dto.login.LoginResponseDTO;
+import br.com.diegocosta.openbudget.auth.model.User;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    @Value("${api.security.token.acess-token-expiration}")
+    private Long acessTokenExpiration;
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtTokenProvider jwtTokenProvider;
+
+    public User getAutheticatedUser(){
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !(authentication.getPrincipal() instanceof User user)) {
+            throw new BadCredentialsException("Authentication required");
+        }
+
+        return user;
+    }
+
+    public ResponseCookie login(LoginRequestDTO loginRequestDTO){
+
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        loginRequestDTO.email(),
+                        loginRequestDTO.password()
+                )
+        );
+
+        User user = (User) authentication.getPrincipal();
+
+        String token = jwtTokenProvider.generateToken(user);
+
+        return buildAcessCookie(token);
+    }
+
+    public ResponseCookie buildAcessCookie(String token){
+        return ResponseCookie.from("acessToken", token)
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .maxAge(acessTokenExpiration)
+                .sameSite("Lax")
+                .build();
+    }
+
+
+}
