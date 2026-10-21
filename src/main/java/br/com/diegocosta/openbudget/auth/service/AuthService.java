@@ -24,6 +24,12 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
 
+    @Value("${app.security.cookie.secure:false}")
+    private Boolean cookieSecure;
+
+    @Value("${app.security.cookie.same-site:Lax}")
+    private String cookieSameSite;
+
     public User getAutheticatedUser(){
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
@@ -53,10 +59,10 @@ public class AuthService {
     public ResponseCookie buildAcessCookie(String token){
         return ResponseCookie.from("acessToken", token)
                 .httpOnly(true)
-                .secure(false)
+                .secure(cookieSecure)
                 .path("/")
                 .maxAge(acessTokenExpiration)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .build();
     }
 
