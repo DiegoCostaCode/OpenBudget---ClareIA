@@ -38,12 +38,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth.requestMatchers(
                                         "/swagger-ui/**",
                                         "/v3/api-docs/**",
-                                        "/auth/",
+                                        "/auth",
+                                        "/auth/**",
                                         "/error"
                                 ).permitAll()
                                 .requestMatchers(
                                         HttpMethod.POST,
-                                        "/users/"
+                                        "/users",
+                                        "/users/**"
                                 ).permitAll()
                                 .anyRequest().authenticated()
 
