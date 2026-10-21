@@ -12,8 +12,8 @@ COPY build.gradle settings.gradle ./
 # Copiamos o código-fonte da aplicação para dentro do container.
 COPY src ./src
 
-# Garantimos permissão de execução no wrapper do Gradle e geramos o JAR da aplicação.
-RUN chmod +x gradlew && ./gradlew bootJar --no-daemon
+# Garantimos permissão de execução no wrapper do Gradle e geramos o JAR sem rodar testes no build
+RUN chmod +x gradlew && ./gradlew bootJar -x test --no-daemon
 
 # Etapa de runtime: usamos uma imagem menor apenas com JRE para executar a aplicação.
 FROM eclipse-temurin:21-jre-alpine
@@ -27,5 +27,5 @@ COPY --from=build /app/build/libs/*.jar app.jar
 # Expomos a porta padrão da aplicação Spring Boot.
 EXPOSE 8080
 
-# Indicamos o comando que inicia a aplicação dentro do container.
-ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS:-} -jar /app/app.jar"]
+# Inicia a aplicação respeitando a porta atribuída pelo Render ($PORT) ou 8080 como fallback
+ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS:-} -Dserver.port=${PORT:-8080} -jar /app/app.jar"]
