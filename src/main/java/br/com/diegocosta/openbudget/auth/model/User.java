@@ -12,7 +12,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.List;
 
-@Table(name = "users", schema = "auth")
+@Table(name = "users", schema = "app_auth")
 @Entity
 @Getter
 @Setter
