@@ -27,5 +27,6 @@ COPY --from=build /app/build/libs/*.jar app.jar
 # Expomos a porta padrão da aplicação Spring Boot.
 EXPOSE 8080
 
-# Inicia a aplicação respeitando a porta atribuída pelo Render ($PORT) ou 8080 como fallback
-ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS:-} -Dserver.port=${PORT:-8080} -jar /app/app.jar"]
+# Inicia a aplicação respeitando a porta atribuída pelo Render ($PORT) ou 8080 como fallback,
+# aplicando otimizações de arranque rápido da JVM para containers de baixo consumo de recursos (Render Free Tier)
+ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS:--XX:TieredStopAtLevel=1 -XX:MaxRAMPercentage=75.0} -Dserver.port=${PORT:-8080} -jar /app/app.jar"]
