@@ -41,6 +41,7 @@ public class OpenApiConfig {
                                 .name("Diego Costa")
                                 .url("https://github.com/DiegoCostaCode/OpenBudget---ClareIA")))
                 .tags(List.of(
+                        new Tag().name("Health").description("Endpoints for monitoring application availability and database connectivity"),
                         new Tag().name("Authentication").description("Endpoints for user login, authentication verification, and session state"),
                         new Tag().name("Users").description("User registration and account lifecycle management"),
                         new Tag().name("Categories").description("User-defined financial categories for organizing transactions and recurrences"),
