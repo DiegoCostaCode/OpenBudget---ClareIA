@@ -1,5 +1,6 @@
 package br.com.diegocosta.openbudget.auth.controller;
 
+import br.com.diegocosta.openbudget.auth.dto.user.UpdateSavingsTargetRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.user.UserRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.user.UserResponseDTO;
 import br.com.diegocosta.openbudget.auth.service.UserService;
@@ -50,6 +51,31 @@ public class UserController {
         UserResponseDTO userDto = userService.createUser(userRequestDTO);
 
         return new ResponseEntity<>(userDto, HttpStatus.CREATED);
+    }
+
+    @Operation(
+            summary = "Update user savings target percentage",
+            description = "Updates the authenticated user's target savings percentage (e.g. 50.00 for 50%)."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Savings target percentage successfully updated.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid validation constraints (e.g. percentage not between 0 and 100)."
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized. Active session cookie is required."
+            )
+    })
+    @PutMapping("/savings-target/")
+    public ResponseEntity<UserResponseDTO> updateSavingsTarget(@Valid @RequestBody UpdateSavingsTargetRequestDTO requestDTO) {
+        UserResponseDTO updated = userService.updateSavingsTarget(requestDTO);
+        return ResponseEntity.ok(updated);
     }
 
 }

@@ -7,7 +7,8 @@ automaticamente — `/category` ≠ `/category/`).
 
 | Método | Rota | Auth | Body | Resposta |
 |---|---|---|---|---|
-| POST | `/users/` | público | `UserRequestDTO` | 201 `UserResponseDTO{name,email}` |
+| POST | `/users/` | público | `UserRequestDTO` | 201 `UserResponseDTO{name,email,savingsTargetPercentage}` |
+| PUT | `/users/savings-target/` | ✔ | `UpdateSavingsTargetRequestDTO` | 200 `UserResponseDTO` |
 | POST | `/auth/` | público | `LoginRequestDTO{email,password}` | 200 vazio + `Set-Cookie: acessToken=...` |
 | GET | `/auth/` | público na config, mas precisa de cookie (lê principal) | — | 200 `UserResponseDTO` ("me") |
 | POST | `/category/` | ✔ | `CategoryRequestDTO{name}` | 201 `CategoryResponseDTO{id,name}` |
@@ -81,3 +82,8 @@ Ao criar (`@Transactional createRecurrence`):
   (`EXPENSE` subtrai, `INCOME` soma) e devolve `List<DailyBalanceResponseDTO{date, balance, transactions}>`.
 - **O saldo é zerado no início de cada mês** (`runningBalance.subtract(runningBalance)`) → `balance` é o
   acumulado *do mês*, não saldo global. O saldo inicial de `getUserCurrentBalance` é descartado no 1º dia.
+- Inclui bloco **`summary`** (`ProjectionSummaryDTO`):
+  - `totalMonthlyIncome`, `targetSavingsPercentage` (customizada ou fallback da env `DEFAULT_SAVINGS_TARGET_PERCENTAGE:30.00`), `targetSavingsAmount`
+  - `projectedEndBalance`, `projectedSavingsPercentage`, `discretionaryPoolRemaining`
+  - `daysRemainingInMonth`, `safeDailyAllowance`, `spentToday`, `remainingToday`
+  - `healthStatus`: `HEALTHY | WARNING | CRITICAL`

@@ -1,5 +1,6 @@
 package br.com.diegocosta.openbudget.auth.service;
 
+import br.com.diegocosta.openbudget.auth.dto.user.UpdateSavingsTargetRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.user.UserRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.user.UserResponseDTO;
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
@@ -10,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
@@ -20,6 +22,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
+    private final AuthService authService;
 
     public User findByEmail(String email) {
 
@@ -40,6 +43,14 @@ public class UserService {
 
         userRepository.save(user);
 
+        return userMapper.toDTO(user);
+    }
+
+    @Transactional
+    public UserResponseDTO updateSavingsTarget(UpdateSavingsTargetRequestDTO requestDTO) {
+        User user = authService.getAutheticatedUser();
+        user.setSavingsTargetPercentage(requestDTO.savingsTargetPercentage());
+        userRepository.save(user);
         return userMapper.toDTO(user);
     }
 }

@@ -9,6 +9,7 @@ import lombok.Setter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 
@@ -26,6 +27,9 @@ public class User extends BaseEntity implements UserDetails {
 
     @Column(name = "password", nullable = false)
     private String password;
+
+    @Column(name = "savings_target_percentage", precision = 5, scale = 2)
+    private BigDecimal savingsTargetPercentage;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

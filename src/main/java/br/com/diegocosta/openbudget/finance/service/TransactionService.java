@@ -2,38 +2,44 @@ package br.com.diegocosta.openbudget.finance.service;
     
 
 import br.com.diegocosta.openbudget.auth.service.AuthService;
-    import br.com.diegocosta.openbudget.finance.dto.transaction.projection.DailyBalanceResponseDTO;
-    import br.com.diegocosta.openbudget.finance.dto.transaction.projection.MonthlyProjectionResponseDTO;
-    import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionRequestDTO;
-    import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionResponseDTO;
-    import br.com.diegocosta.openbudget.finance.mapper.TransactionMapper;
-    import br.com.diegocosta.openbudget.finance.model.Category;
-    import br.com.diegocosta.openbudget.finance.model.Recurrence;
-    import br.com.diegocosta.openbudget.finance.model.Transaction;
-    import br.com.diegocosta.openbudget.auth.model.User;
-    import br.com.diegocosta.openbudget.finance.model.enums.TransactionType;
-    import br.com.diegocosta.openbudget.finance.repositories.RecurrencesRepository;
-    import br.com.diegocosta.openbudget.finance.repositories.TransactionRepository;
-    import jakarta.persistence.EntityNotFoundException;
-    import lombok.RequiredArgsConstructor;
-    import org.springframework.beans.factory.annotation.Value;
-    import org.springframework.stereotype.Service;
-    
-    import java.math.BigDecimal;
-    import java.time.LocalDate;
-    import java.time.temporal.TemporalAdjusters;
-    import java.util.ArrayList;
-    import java.util.List;
-    import java.util.Map;
-    import java.util.UUID;
-    import java.util.stream.Collectors;
-    
-    @Service
-    @RequiredArgsConstructor
-    public class TransactionService {
+import br.com.diegocosta.openbudget.finance.dto.transaction.projection.DailyBalanceResponseDTO;
+import br.com.diegocosta.openbudget.finance.dto.transaction.projection.MonthlyProjectionResponseDTO;
+import br.com.diegocosta.openbudget.finance.dto.transaction.projection.ProjectionSummaryDTO;
+import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionRequestDTO;
+import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionResponseDTO;
+import br.com.diegocosta.openbudget.finance.mapper.TransactionMapper;
+import br.com.diegocosta.openbudget.finance.model.Category;
+import br.com.diegocosta.openbudget.finance.model.Recurrence;
+import br.com.diegocosta.openbudget.finance.model.Transaction;
+import br.com.diegocosta.openbudget.auth.model.User;
+import br.com.diegocosta.openbudget.finance.model.enums.FinancialHealthStatus;
+import br.com.diegocosta.openbudget.finance.model.enums.TransactionType;
+import br.com.diegocosta.openbudget.finance.repositories.RecurrencesRepository;
+import br.com.diegocosta.openbudget.finance.repositories.TransactionRepository;
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
-        @Value("${app.recurrence.projection-window-months}")
-        private int projectionWindowMonths;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class TransactionService {
+
+    @Value("${app.recurrence.projection-window-months}")
+    private int projectionWindowMonths;
+
+    @Value("${app.budget.default-savings-target-percentage:30.00}")
+    private BigDecimal defaultSavingsTargetPercentage;
     
         private final TransactionRepository transactionRepository;
         private final RecurrencesRepository recurrencesRepository;
@@ -186,39 +192,45 @@ import br.com.diegocosta.openbudget.auth.service.AuthService;
             if (untillTheDateInRangeOf.isBefore(fromTheStartOfMonth)) {
                 untillTheDateInRangeOf = fromTheStartOfMonth.plusDays(safeDays);
             }
-    
+
+            LocalDate today = LocalDate.now();
+            LocalDate currentMonthEnd = today.with(TemporalAdjusters.lastDayOfMonth());
+            LocalDate queryEnd = untillTheDateInRangeOf.isBefore(currentMonthEnd) ? currentMonthEnd : untillTheDateInRangeOf;
+
             List<Transaction> allTransactionsFound = transactionRepository
                     .findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc(
                             user.getId(),
                             fromTheStartOfMonth,
-                            untillTheDateInRangeOf
+                            queryEnd
                     );
-    
+
+            ProjectionSummaryDTO summary = calculateProjectionSummary(user, allTransactionsFound);
+
             Map<LocalDate, List<Transaction>> transactionsByDay = allTransactionsFound.stream()
                     .collect(Collectors.groupingBy(Transaction::getTransactionDate));
-    
+
             List<DailyBalanceResponseDTO> daysList = new ArrayList<>();
             BigDecimal runningBalance = getUserCurrentBalance(user.getId());
             int lastMonthRecord = 0;
-    
+
             for (LocalDate date = fromTheStartOfMonth.withDayOfMonth(1); !date.isAfter(untillTheDateInRangeOf); date = date.plusDays(1)) {
 
                 if (date.getMonthValue() != lastMonthRecord) {
                     runningBalance = runningBalance.subtract(runningBalance);
                 }
-    
+
                 List<Transaction> dayTransactions = transactionsByDay.getOrDefault(date, List.of());
-    
+
                 for (Transaction t : dayTransactions) {
                     runningBalance = t.getType() == TransactionType.EXPENSE
                             ? runningBalance.subtract(t.getAmount())
                             : runningBalance.add(t.getAmount());
                 }
-    
+
                 List<TransactionResponseDTO> transactionResponses = dayTransactions.stream()
                         .map(transactionMapper::toDTO)
                         .toList();
-    
+
                 daysList.add(new DailyBalanceResponseDTO(
                         date,
                         runningBalance,
@@ -227,8 +239,86 @@ import br.com.diegocosta.openbudget.auth.service.AuthService;
 
                 lastMonthRecord = date.getMonthValue();
             }
-    
-            return new MonthlyProjectionResponseDTO(daysList);
+
+            return new MonthlyProjectionResponseDTO(summary, daysList);
+        }
+
+        private ProjectionSummaryDTO calculateProjectionSummary(User user, List<Transaction> allTransactions) {
+            LocalDate today = LocalDate.now();
+            LocalDate monthStart = today.with(TemporalAdjusters.firstDayOfMonth());
+            LocalDate monthEnd = today.with(TemporalAdjusters.lastDayOfMonth());
+
+            int daysRemainingInMonth = monthEnd.getDayOfMonth() - today.getDayOfMonth() + 1;
+
+            List<Transaction> currentMonthTransactions = allTransactions.stream()
+                    .filter(t -> !t.getTransactionDate().isBefore(monthStart) && !t.getTransactionDate().isAfter(monthEnd))
+                    .toList();
+
+            BigDecimal totalMonthlyIncome = currentMonthTransactions.stream()
+                    .filter(t -> t.getType() == TransactionType.INCOME)
+                    .map(Transaction::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            BigDecimal totalMonthlyExpense = currentMonthTransactions.stream()
+                    .filter(t -> t.getType() == TransactionType.EXPENSE)
+                    .map(Transaction::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            BigDecimal spentToday = currentMonthTransactions.stream()
+                    .filter(t -> t.getType() == TransactionType.EXPENSE && t.getTransactionDate().isEqual(today))
+                    .map(Transaction::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            BigDecimal effectiveTargetPercentage = user.getSavingsTargetPercentage() != null
+                    ? user.getSavingsTargetPercentage()
+                    : (defaultSavingsTargetPercentage != null ? defaultSavingsTargetPercentage : new BigDecimal("30.00"));
+
+            BigDecimal targetSavingsAmount = totalMonthlyIncome.compareTo(BigDecimal.ZERO) > 0
+                    ? totalMonthlyIncome.multiply(effectiveTargetPercentage).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+            BigDecimal projectedEndBalance = totalMonthlyIncome.subtract(totalMonthlyExpense);
+
+            BigDecimal projectedSavingsPercentage = totalMonthlyIncome.compareTo(BigDecimal.ZERO) > 0
+                    ? projectedEndBalance.multiply(BigDecimal.valueOf(100)).divide(totalMonthlyIncome, 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+            BigDecimal discretionaryPoolRemaining = projectedEndBalance.subtract(targetSavingsAmount);
+
+            BigDecimal safeDailyAllowance;
+            BigDecimal remainingToday;
+
+            BigDecimal poolWithToday = discretionaryPoolRemaining.add(spentToday);
+            if (poolWithToday.compareTo(BigDecimal.ZERO) <= 0) {
+                safeDailyAllowance = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                remainingToday = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            } else {
+                safeDailyAllowance = poolWithToday.divide(BigDecimal.valueOf(daysRemainingInMonth), 2, RoundingMode.HALF_UP);
+                remainingToday = safeDailyAllowance.subtract(spentToday).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            }
+
+            FinancialHealthStatus healthStatus;
+            if (projectedEndBalance.compareTo(BigDecimal.ZERO) < 0) {
+                healthStatus = FinancialHealthStatus.CRITICAL;
+            } else if (projectedEndBalance.compareTo(targetSavingsAmount) < 0) {
+                healthStatus = FinancialHealthStatus.WARNING;
+            } else {
+                healthStatus = FinancialHealthStatus.HEALTHY;
+            }
+
+            return new ProjectionSummaryDTO(
+                    totalMonthlyIncome.setScale(2, RoundingMode.HALF_UP),
+                    effectiveTargetPercentage.setScale(2, RoundingMode.HALF_UP),
+                    targetSavingsAmount,
+                    projectedEndBalance.setScale(2, RoundingMode.HALF_UP),
+                    projectedSavingsPercentage,
+                    discretionaryPoolRemaining.setScale(2, RoundingMode.HALF_UP),
+                    daysRemainingInMonth,
+                    safeDailyAllowance,
+                    spentToday.setScale(2, RoundingMode.HALF_UP),
+                    remainingToday,
+                    healthStatus
+            );
         }
 
     }
