@@ -18,11 +18,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     
     List<Transaction> findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc(UUID userId, LocalDate transactionDateAfter, LocalDate transactionDateUntill);
 
+    List<Transaction> findByUser_IdAndTransactionDateLessThanEqualOrderByTransactionDateAsc(UUID userId, LocalDate transactionDate);
+
     Optional<Transaction> findByRecurrence_IdAndTransactionDate(UUID recurrenceId, LocalDate transactionDate);
 
     List<Transaction> findByRecurrence_IdAndTransactionDateGreaterThanEqual(UUID recurrenceId, LocalDate transactionDate);
 
     void deleteByRecurrence_IdAndTransactionDateGreaterThanEqual(UUID recurrenceId, LocalDate transactionDate);
-
-    List<Transaction> id(UUID id);
 }

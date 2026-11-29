@@ -13,8 +13,6 @@ Levantado na análise do commit `7335fc5`. Ao corrigir um item, **remova-o daqui
 | # | Onde | Problema |
 |---|---|---|
 | B3 | `Transaction.type` sem `@Enumerated(EnumType.STRING)` | gravado como ORDINAL (inconsistente com `recurrences.type`). Mudar exige migrar dados existentes |
-| B4 | `TransactionService.getUserCurrentBalance` | chama `...TransactionDateBetween(user, null, now)` — `null` em `Between` não funciona como "sem limite" |
-| B6 | `TransactionController.updateTransaction` | `@Valid` está no `@PathVariable`, não no `@RequestBody` → body do PUT **não é validado** |
 | B7 | `createRecurrence` | lista `recurrence.getTransactions()` em memória não recebe as transações geradas → resposta do POST pode vir com `transactions: []` |
 | B8 | `CategoryService.findByUser` | lança `RuntimeException("Category not found")` em vez de `EntityNotFoundException` |
 | B9 | `UserService.createUser` | e-mail duplicado → `RuntimeException` (sem 409) |
@@ -22,16 +20,13 @@ Levantado na análise do commit `7335fc5`. Ao corrigir um item, **remova-o daqui
 
 ## 🟡 Débito técnico / estilo
 
-- `TransactionRepository.id(UUID)` — método derivado acidental; remover.
 - Imports mortos: `org.springframework.cglib.core.Local` (RecurrenceService, RecurrenceResponseDTO), `java.lang.reflect.Array`/`BCryptPasswordEncoder` em `SecurityConfig`, `Pattern` em `LoginRequestDTO`, etc.
 - `show-sql=true` em `application.properties` não é propriedade válida (correto: `spring.jpa.show-sql=true`).
 - `refresh-token-expiration` configurado mas não implementado.
 - `UserController` usa `@Autowired` em campo (resto do projeto usa construtor).
-- `TransactionService.java` tem todo o conteúdo indentado com 4 espaços extras.
-- `;` soltos após métodos (`RecurrenceController.getRecurrence`, `TransactionService.sumTransactions`).
+- `;` soltos após métodos (`RecurrenceController.getRecurrence`).
 - `LoginResponseDTO` não é usado (token vai no cookie).
 - Mappers dependem de `CategoryService` (lookup em banco dentro do mapper) — acoplamento; mantenha o padrão por consistência ou refatore tudo junto.
-- Testes: apenas `contextLoads` (exige banco real). Sem testes unitários/integração; sem Testcontainers.
 - `README.md` praticamente vazio.
 
 ## ⚠️ Armadilhas ao editar

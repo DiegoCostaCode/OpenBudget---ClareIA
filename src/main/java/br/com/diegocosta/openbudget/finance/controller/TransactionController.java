@@ -1,5 +1,6 @@
 package br.com.diegocosta.openbudget.finance.controller;
 
+import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionPatchRequestDTO;
 import br.com.diegocosta.openbudget.finance.dto.transaction.projection.MonthlyProjectionResponseDTO;
 import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionRequestDTO;
 import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionResponseDTO;
@@ -15,10 +16,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -117,8 +120,42 @@ public class TransactionController {
     }
 
     @Operation(
-            summary = "Generate monthly cash flow balance projection",
-            description = "Computes daily running balances and grouped transactions over a 12-month projection window starting from the user account creation month."
+            summary = "Partially update an existing transaction",
+            description = "Updates one or more fields (amount, description, type, transactionDate, category, recurrence) of a specific transaction owned by the authenticated user."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Transaction patched successfully.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = TransactionResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid payload constraints."
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized. Active session cookie is required."
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Transaction not found for the given ID under the current user."
+            )
+    })
+    @PatchMapping("/{transactionId}")
+    public ResponseEntity<TransactionResponseDTO> patchTransaction(
+            @Parameter(description = "UUID of the transaction to patch", required = true)
+            @PathVariable UUID transactionId,
+            @Valid @RequestBody TransactionPatchRequestDTO transactionPatchRequestDTO
+    ){
+        return ResponseEntity.ok(
+                transactionService.patchTransaction(transactionId, transactionPatchRequestDTO)
+        );
+    }
+
+    @Operation(
+            summary = "Generate cash flow balance projection",
+            description = "Computes continuous daily running balances and summary metrics over either a rolling horizon (?days=30|90|365) or a custom date interval (?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD, up to 366 days)."
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -127,17 +164,25 @@ public class TransactionController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = MonthlyProjectionResponseDTO.class))
             ),
             @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid date range (missing pair, endDate < startDate, invalid ISO date, or interval > 366 days)."
+            ),
+            @ApiResponse(
                     responseCode = "401",
                     description = "Unauthorized. Active session cookie is required."
             )
     })
     @GetMapping("/generateview/")
     public ResponseEntity<MonthlyProjectionResponseDTO> generateView(
-            @Parameter(description = "Number of days to project ahead (e.g. 30, 90, 365)", example = "30")
-            @RequestParam(defaultValue = "30") int days
+            @Parameter(description = "Number of days to project ahead when startDate/endDate are omitted (e.g. 30, 90, 365)", example = "30")
+            @RequestParam(defaultValue = "30") int days,
+            @Parameter(description = "Custom period start date in ISO format (YYYY-MM-DD). Must be provided together with endDate.", example = "2026-11-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "Custom period end date in ISO format (YYYY-MM-DD). Must be >= startDate and span at most 366 days.", example = "2026-11-30")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ){
         return ResponseEntity.ok(
-                transactionService.generateProjection(days)
+                transactionService.generateProjection(days, startDate, endDate)
         );
     }
 

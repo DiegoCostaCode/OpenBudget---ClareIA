@@ -17,6 +17,8 @@ import java.util.List;
 @AllArgsConstructor
 public class CategoryService {
 
+    public static final String DEFAULT_CATEGORY_NAME = "Outros";
+
     private final CategoryRepository categoryRepository;
     private final CategoryMapper categoryMapper;
     private final AuthService authService;
@@ -30,6 +32,20 @@ public class CategoryService {
                 .orElseThrow(() ->
                         new RuntimeException("Category not found")
                 );
+    }
+
+    public Category findOrCreateByUser(String name) {
+        User user = authService.getAutheticatedUser();
+        String normalizedName = (name == null || name.isBlank()) ? DEFAULT_CATEGORY_NAME : name.trim();
+
+        return categoryRepository
+                .findByNameAndUser_Id(normalizedName, user.getId())
+                .orElseGet(() -> {
+                    Category category = new Category();
+                    category.setName(normalizedName);
+                    category.setUser(user);
+                    return categoryRepository.save(category);
+                });
     }
 
     public List<CategoryResponseDTO> findUsersCategories(){

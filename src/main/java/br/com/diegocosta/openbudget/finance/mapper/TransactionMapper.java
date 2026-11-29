@@ -1,14 +1,17 @@
 package br.com.diegocosta.openbudget.finance.mapper;
 
+import br.com.diegocosta.openbudget.common.interfaces.IBaseMapper;
 import br.com.diegocosta.openbudget.finance.dto.category.CategoryResponseDTO;
 import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionRequestDTO;
 import br.com.diegocosta.openbudget.finance.dto.transaction.TransactionResponseDTO;
-import br.com.diegocosta.openbudget.common.interfaces.IBaseMapper;
 import br.com.diegocosta.openbudget.finance.model.Category;
+import br.com.diegocosta.openbudget.finance.model.Recurrence;
 import br.com.diegocosta.openbudget.finance.model.Transaction;
 import br.com.diegocosta.openbudget.finance.service.CategoryService;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+
+import java.util.UUID;
 
 @Component
 @AllArgsConstructor
@@ -27,12 +30,8 @@ public class TransactionMapper implements IBaseMapper<Transaction, TransactionRe
         transaction.setType(dto.type());
         transaction.setTransactionDate(dto.transactionDate());
 
-        if (dto.category() != null) {
-
-            Category category = categoryService.findByUser(dto.category());
-
-            transaction.setCategory(category);
-        }
+        Category category = categoryService.findOrCreateByUser(dto.category());
+        transaction.setCategory(category);
 
         return transaction;
     }
@@ -40,11 +39,15 @@ public class TransactionMapper implements IBaseMapper<Transaction, TransactionRe
     @Override
     public TransactionResponseDTO toDTO(Transaction entity) {
 
-        CategoryResponseDTO category = null;
+        CategoryResponseDTO category = entity.getCategory() != null
+                ? categoryMapper.toDTO(entity.getCategory())
+                : new CategoryResponseDTO(null, CategoryService.DEFAULT_CATEGORY_NAME);
 
-        if (entity.getCategory() != null) {
-            category = categoryMapper.toDTO(entity.getCategory());
-        }
+        Recurrence recurrence = entity.getRecurrence();
+        UUID recurrenceId = recurrence != null ? recurrence.getId() : null;
+        String tag = recurrence != null
+                ? (recurrence.getTag() != null && !recurrence.getTag().isBlank() ? recurrence.getTag() : "Recorrente")
+                : null;
 
         return new TransactionResponseDTO(
                 entity.getId(),
@@ -52,7 +55,9 @@ public class TransactionMapper implements IBaseMapper<Transaction, TransactionRe
                 entity.getDescription(),
                 entity.getType(),
                 entity.getTransactionDate(),
-                category
-                );
+                category,
+                recurrenceId,
+                tag
+        );
     }
 }

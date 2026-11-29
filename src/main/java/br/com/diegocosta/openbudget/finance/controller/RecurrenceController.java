@@ -1,5 +1,6 @@
 package br.com.diegocosta.openbudget.finance.controller;
 
+import br.com.diegocosta.openbudget.finance.dto.recurrence.RecurrencePatchRequestDTO;
 import br.com.diegocosta.openbudget.finance.dto.recurrence.RecurrenceRequestDTO;
 import br.com.diegocosta.openbudget.finance.dto.recurrence.RecurrenceResponseDTO;
 import br.com.diegocosta.openbudget.finance.service.RecurrenceService;
@@ -154,6 +155,40 @@ public class RecurrenceController {
     ){
         return ResponseEntity.ok(
                 recurrenceService.updateRecurrence(recurrenceId, recurrenceRequestDTO)
+        );
+    }
+
+    @Operation(
+            summary = "Partially update or pause/reactivate a recurrence schedule",
+            description = "Pauses (active=false), reactivates (active=true), or updates specific fields of a recurring rule owned by the authenticated user. Pausing removes future materialized entries while preserving history; reactivating regenerates future entries."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Recurrence patched successfully.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = RecurrenceResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid payload constraints."
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized. Active session cookie is required."
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Recurrence record not found for the provided ID."
+            )
+    })
+    @PatchMapping("/{recurrenceId}")
+    public ResponseEntity<RecurrenceResponseDTO> patchRecurrence(
+            @Parameter(description = "UUID of the recurrence schedule to patch", required = true)
+            @PathVariable UUID recurrenceId,
+            @Valid @RequestBody RecurrencePatchRequestDTO recurrencePatchRequestDTO
+    ){
+        return ResponseEntity.ok(
+                recurrenceService.patchRecurrence(recurrenceId, recurrencePatchRequestDTO)
         );
     }
 

@@ -14,4 +14,6 @@ public interface RecurrencesRepository extends JpaRepository<Recurrence, UUID> {
     Optional<Recurrence> findByIdAndUser_Id(UUID recurrenceId, UUID userId);
 
     List<Recurrence> findAllByUser_Id(UUID userId);
+
+    List<Recurrence> findAllByUser_IdAndActiveTrue(UUID userId);
 }

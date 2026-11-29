@@ -11,6 +11,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,8 +52,17 @@ public class Recurrence extends BaseEntity {
     @JoinColumn(name = "category_id")
     private Category category;
 
-    @Column(name="next_occurrence")
+    @Column(name = "next_occurrence")
     private LocalDate nextExecutionDate;
+
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
+    @Column(name = "tag", nullable = false, length = 50)
+    private String tag = "Recorrente";
+
+    @Column(name = "day_of_month", nullable = false)
+    private Integer dayOfMonth;
 
     @OneToMany(
             mappedBy = "recurrence",
@@ -63,51 +73,66 @@ public class Recurrence extends BaseEntity {
     private List<Transaction> transactions = new ArrayList<>();
 
     @Transient
+    public int getEffectiveDayOfMonth() {
+        if (dayOfMonth != null && dayOfMonth >= 1 && dayOfMonth <= 31) {
+            return dayOfMonth;
+        }
+        return startDate != null ? startDate.getDayOfMonth() : 1;
+    }
+
+    @Transient
+    public LocalDate computeOccurrenceDate(long step) {
+        TransactionFrequency effectiveFrequency = frequency != null ? frequency : TransactionFrequency.MONTHLY;
+        return switch (effectiveFrequency) {
+            case DAILY -> startDate.plusDays(step);
+            case WEEKLY -> startDate.plusWeeks(step);
+            case MONTHLY -> {
+                int targetDay = getEffectiveDayOfMonth();
+                YearMonth ym = YearMonth.from(startDate).plusMonths(step);
+                yield ym.atDay(Math.min(targetDay, ym.lengthOfMonth()));
+            }
+            case YEARLY -> {
+                int targetDay = getEffectiveDayOfMonth();
+                YearMonth ym = YearMonth.from(startDate).plusYears(step);
+                yield ym.atDay(Math.min(targetDay, ym.lengthOfMonth()));
+            }
+        };
+    }
+
+    @Transient
     public LocalDate getEndDate() {
 
         if (occurrences == null) {
             return null;
         }
 
-        long normalizedOccurrences =
-                occurrences - 1;
-
-        return switch (frequency) {
-
-            case DAILY -> startDate.plusDays(normalizedOccurrences
-            );
-
-            case WEEKLY -> startDate.plusWeeks(
-                    normalizedOccurrences
-            );
-
-            case MONTHLY -> startDate.plusMonths(
-                    normalizedOccurrences
-            );
-
-            case YEARLY -> startDate.plusYears(
-                    normalizedOccurrences
-            );
-        };
+        return computeOccurrenceDate(occurrences - 1);
     }
 
     public void advanceNextExecutionDate() {
+        TransactionFrequency effectiveFrequency = frequency != null ? frequency : TransactionFrequency.MONTHLY;
+        LocalDate baseDate = lastOccurrence != null ? lastOccurrence : startDate;
 
         this.nextExecutionDate =
-                switch (frequency) {
+                switch (effectiveFrequency) {
 
                     case DAILY ->
-                            lastOccurrence.plusDays(1);
+                            baseDate.plusDays(1);
 
                     case WEEKLY ->
-                            lastOccurrence.plusWeeks(1);
+                            baseDate.plusWeeks(1);
 
-                    case MONTHLY ->
-                            lastOccurrence.plusMonths(1);
+                    case MONTHLY -> {
+                        int targetDay = getEffectiveDayOfMonth();
+                        YearMonth nextMonth = YearMonth.from(baseDate).plusMonths(1);
+                        yield nextMonth.atDay(Math.min(targetDay, nextMonth.lengthOfMonth()));
+                    }
 
-                    case YEARLY ->
-                            lastOccurrence.plusYears(1);
+                    case YEARLY -> {
+                        int targetDay = getEffectiveDayOfMonth();
+                        YearMonth nextYear = YearMonth.from(baseDate).plusYears(1);
+                        yield nextYear.atDay(Math.min(targetDay, nextYear.lengthOfMonth()));
+                    }
                 };
-        
     }
 }
