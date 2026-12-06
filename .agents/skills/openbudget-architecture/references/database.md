@@ -1,12 +1,20 @@
 # Banco de Dados — OpenBudget
 
-**SGBD**: PostgreSQL (driver `org.postgresql:postgresql`).
-**Schema**: gerado pelo Hibernate (`spring.jpa.hibernate.ddl-auto=update`). Não há migrations —
-as **entidades JPA são a fonte da verdade**. `update` só adiciona colunas/tabelas; nunca remove,
-renomeia nem altera tipo. Renomear campo/coluna = coluna nova + coluna antiga órfã (e possivelmente `NOT NULL` quebrando inserts).
+**SGBD**: PostgreSQL (driver `org.postgresql:postgresql`; produção no Supabase).
+**Migrations**: **Flyway** habilitado (`spring.flyway.enabled=true`, `baseline-on-migrate=true`, `create-schemas=true`) gerenciando os schemas `public`, `app_auth` e `finance`.
+**Validação JPA**: `spring.jpa.hibernate.ddl-auto=validate` — toda alteração de schema **deve** ter uma migration `V<N>__<descricao>.sql` em `src/main/resources/db/migration/` antes de alterar entidades.
 
-Modelagem original (possivelmente desatualizada): `doc/openbudget_db_design.dmd`
-(Oracle SQL Developer Data Modeler) e `doc/Relational.pdf`.
+> **Lição de infra:** o schema de autenticação chama-se **`app_auth`** (e não `auth`) para evitar conflito com o schema reservado `auth` do Supabase.
+
+## Histórico de Migrations (`src/main/resources/db/migration/`)
+
+| Versão | Arquivo | Resumo |
+|---|---|---|
+| `V1` | `V1__create_auth_schema.sql` | Cria schema `app_auth` e tabela `app_auth.users` |
+| `V2` | `V2__create_finance_schema.sql` | Cria schema `finance` e tabelas `category`, `recurrences`, `transactions`, `monthly_closings` |
+| `V3` | `V3__add_savings_target_to_users.sql` | Adiciona `savings_target_percentage` em `app_auth.users` |
+| `V4` | `V4__obsidian_clarity_backend_evolution.sql` | Adiciona `active`, `tag`, `day_of_month` em `finance.recurrences` e garante categoria default `'Outros'` |
+| `V5` | `V5__add_password_reset_and_login_cooldown.sql` | Adiciona `failed_login_attempts` e `lockout_until` em `app_auth.users`; cria `app_auth.password_reset_tokens` e `app_auth.password_history` (com backfill das senhas existentes) |
 
 ## Conexão (`application.properties`)
 
@@ -16,7 +24,7 @@ Modelagem original (possivelmente desatualizada): `doc/openbudget_db_design.dmd`
 | `spring.datasource.username` | env `dbUser` |
 | `spring.datasource.password` | env `dbPassword` |
 
-## Colunas comuns (`model/base/BaseEntity`, `@MappedSuperclass`)
+## Colunas comuns (`common/model/BaseEntity`, `@MappedSuperclass`)
 
 | Coluna | Tipo Java | Regra |
 |---|---|---|
@@ -28,9 +36,12 @@ Modelagem original (possivelmente desatualizada): `doc/openbudget_db_design.dmd`
 
 ```mermaid
 erDiagram
+    users ||--o{ password_reset_tokens : "solicita (ON DELETE CASCADE)"
+    users ||--o{ password_history : "mantem historico (ON DELETE CASCADE)"
     users ||--o{ category : "possui"
     users ||--o{ transactions : "possui"
     users ||--o{ recurrences : "possui"
+    users ||--o{ monthly_closings : "fecha mes"
     category |o--o{ transactions : "classifica"
     category |o--o{ recurrences : "classifica"
     recurrences |o--o{ transactions : "gera (cascade ALL, orphanRemoval)"
@@ -40,10 +51,30 @@ erDiagram
         varchar name
         varchar e_mail UK
         varchar password "BCrypt"
+        numeric savings_target_percentage "nullable"
+        int failed_login_attempts "default 0"
+        timestamp lockout_until "nullable"
+    }
+    password_reset_tokens {
+        uuid id PK
+        uuid user_id FK
+        varchar code_hash "BCrypt OTP 6 digitos"
+        timestamp code_expires_at
+        int failed_attempts "default 0"
+        timestamp verified_at "nullable"
+        varchar reset_token_hash "SHA-256 hex (64 chars)"
+        timestamp reset_token_expires_at "nullable"
+        timestamp used_at "nullable"
+        boolean invalidated "default false"
+    }
+    password_history {
+        uuid id PK
+        uuid user_id FK
+        varchar password_hash "BCrypt"
     }
     category {
         uuid id PK
-        varchar name UK "unique GLOBAL"
+        varchar name "unique por (name, user_id)"
         uuid user_id FK
     }
     transactions {
@@ -66,75 +97,119 @@ erDiagram
         date last_occurence
         bigint ocurrences "nullable = infinita"
         date next_occurrence
+        boolean active "default true"
+        varchar tag "default Recorrente"
+        int day_of_month
         uuid user_id FK
         uuid category_id FK "nullable"
+    }
+    monthly_closings {
+        uuid id PK
+        uuid user_id FK
+        int closing_year
+        int closing_month
+        numeric total_income
+        numeric total_expense
+        numeric monthly_net_savings
+        numeric accumulated_savings
     }
 ```
 
 ## Tabelas
 
-### `users` — `model/User.java` (implementa `UserDetails`)
+### Schema `app_auth`
+
+#### `app_auth.users` — `auth/model/User.java` (implementa `UserDetails`)
 | Coluna | Java | Restrições |
 |---|---|---|
 | `name` | `String name` | not null |
-| `e_mail` | `String email` | not null, **unique** (login) |
+| `e_mail` | `String email` | not null, **unique** (`uk_users_email`) |
 | `password` | `String password` | not null, hash BCrypt |
+| `savings_target_percentage` | `BigDecimal savingsTargetPercentage` | `NUMERIC(5,2)`, nullable (fallback `30.00`) |
+| `failed_login_attempts` | `int failedLoginAttempts` | not null, default `0` |
+| `lockout_until` | `LocalDateTime lockoutUntil` | nullable; preenchido após `max-failed-attempts` erros |
 
-`getAuthorities()` → lista vazia (sem roles). `getUsername()` retorna `""` (ver known-issues).
-
-### `category` — `model/Category.java` (tabela no singular!)
+#### `app_auth.password_reset_tokens` — `auth/model/PasswordResetToken.java`
 | Coluna | Java | Restrições |
 |---|---|---|
-| `name` | `String name` | not null, **unique global** |
-| `user_id` | `User user` | FK, not null, LAZY |
+| `user_id` | `User user` | FK → `app_auth.users(id)` (`ON DELETE CASCADE`) |
+| `code_hash` | `String codeHash` | not null, BCrypt do código OTP de 6 dígitos |
+| `code_expires_at` | `LocalDateTime codeExpiresAt` | not null (padrão `+15 min`) |
+| `failed_attempts` | `int failedAttempts` | not null, default `0` (invalida ao atingir `5`) |
+| `verified_at` | `LocalDateTime verifiedAt` | nullable; preenchido ao verificar OTP |
+| `reset_token_hash` | `String resetTokenHash` | `VARCHAR(64)`, SHA-256 hex do token forte retornado na etapa 2 |
+| `reset_token_expires_at` | `LocalDateTime resetTokenExpiresAt` | nullable (padrão `+10 min` após verificação) |
+| `used_at` | `LocalDateTime usedAt` | nullable; preenchido ao concluir troca de senha |
+| `invalidated` | `boolean invalidated` | not null, default `false` |
 
-### `transactions` — `model/Transaction.java`
+Índices: `idx_password_reset_tokens_user_created (user_id, created_at DESC)` e `idx_password_reset_tokens_reset_token_hash (reset_token_hash)`.
+
+#### `app_auth.password_history` — `auth/model/PasswordHistory.java`
+| Coluna | Java | Restrições |
+|---|---|---|
+| `user_id` | `User user` | FK → `app_auth.users(id)` (`ON DELETE CASCADE`) |
+| `password_hash` | `String passwordHash` | not null, hash BCrypt de cada senha já utilizada |
+
+Índice: `idx_password_history_user_created (user_id, created_at DESC)`. Populado no signup (`UserService.createUser`), no reset (`PasswordResetService.resetPassword`) e via backfill na `V5`.
+
+### Schema `finance`
+
+#### `finance.category` — `finance/model/Category.java` (tabela no singular)
+| Coluna | Java | Restrições |
+|---|---|---|
+| `name` | `String name` | not null, **unique por usuário** (`uk_category_name_user`) |
+| `user_id` | `User user` | FK → `app_auth.users(id)`, not null, LAZY |
+
+#### `finance.transactions` — `finance/model/Transaction.java`
 | Coluna | Java | Restrições |
 |---|---|---|
 | `amount` | `BigDecimal` | not null, sempre positivo (sinal vem de `type`) |
 | `description` | `String` | not null |
-| `type` | `TransactionType` | not null, **sem `@Enumerated` → ORDINAL** |
+| `type` | `TransactionType` | not null, **sem `@Enumerated` → ORDINAL (`SMALLINT`)** |
 | `transaction_date` | `LocalDate` | not null |
 | `user_id` | `User` | FK not null |
-| `category_id` | `Category` | FK opcional |
+| `category_id` | `Category` | FK opcional (default `"Outros"` na aplicação) |
 | `recurrence_id` | `Recurrence` | FK opcional (preenchida quando gerada por recorrência) |
 
-### `recurrences` — `model/Recurrence.java`
+#### `finance.recurrences` — `finance/model/Recurrence.java`
 | Coluna | Java | Restrições |
 |---|---|---|
-| `amount` | `BigDecimal` | not null |
-| `description` | `String` | not null |
-| `type` | `TransactionType` | not null, STRING |
-| `frequency` | `TransactionFrequency` | STRING |
-| `start_date` | `LocalDate startDate` | not null |
-| `last_occurence` | `LocalDate lastOccurrence` | not null (inicia = startDate) |
-| `ocurrences` | `Long occurrences` | null = sem fim |
-| `next_occurrence` | `LocalDate nextExecutionDate` | calculado por `advanceNextExecutionDate()` |
+| `amount`, `description` | `BigDecimal`, `String` | not null |
+| `type` | `TransactionType` | not null, `STRING` |
+| `frequency` | `TransactionFrequency` | `STRING` |
+| `start_date`, `last_occurence` | `LocalDate` | not null |
+| `ocurrences` | `Long` | nullable = infinita |
+| `next_occurrence` | `LocalDate` | calculado por `advanceNextExecutionDate()` |
+| `active` | `boolean` | not null, default `true` (suporte a pausa/reativação) |
+| `tag` | `String` | not null, default `'Recorrente'` |
+| `day_of_month` | `Integer` | not null |
 | `user_id` / `category_id` | FK | user obrigatório, category opcional |
 
 Relação `@OneToMany(mappedBy="recurrence", cascade=ALL, orphanRemoval=true) List<Transaction> transactions`
 → **deletar recorrência deleta todas as transações geradas**.
 
-Métodos de domínio:
-- `@Transient getEndDate()` — `startDate + (occurrences-1) * frequency`; `null` se `occurrences` nulo.
-- `advanceNextExecutionDate()` — `lastOccurrence + 1 * frequency`.
+#### `finance.monthly_closings` — `finance/model/MonthlyClosing.java`
+Armazena fechamentos mensais materializados por usuário (`uk_monthly_closing_user_year_month` em `(user_id, closing_year, closing_month)`), com `total_income`, `total_expense`, `monthly_net_savings` e `accumulated_savings`.
 
-## Enums (`model/enums/`)
+## Enums (`finance/model/enums/` e `common/mail/`)
 
 | Enum | Valores | Obs. |
 |---|---|---|
-| `TransactionType` | `INCOME`, `EXPENSE` | campo `value` minúsculo não usado |
-| `TransactionFrequency` | `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` | idem; `switch` exaustivo em vários lugares — novo valor exige atualizar todos |
-
-> Adicionar valor novo em `TransactionType`: só no **final** (coluna `transactions.type` é ordinal).
+| `TransactionType` | `INCOME`, `EXPENSE` | **só adicione novos valores no final** (`transactions.type` é ORDINAL) |
+| `TransactionFrequency` | `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` | `switch` exaustivo em vários lugares |
+| `FinancialHealthStatus` | `HEALTHY`, `WARNING`, `CRITICAL` | usado no `ProjectionSummaryDTO` |
+| `EmailTemplate` | `PASSWORD_RESET("password-reset")` | mapeia chave de domínio → `app.mail.templates.<key>` |
 
 ## Repositórios (derived queries)
 
-| Repository | Métodos |
+| Repository | Principais métodos |
 |---|---|
 | `UserRepository` | `findByEmail` |
+| `PasswordResetTokenRepository` | `findTopByUser_IdOrderByCreatedAtDesc`, `findTopByUser_IdAndInvalidatedFalseAndUsedAtIsNullAndVerifiedAtIsNullOrderByCreatedAtDesc`, `findByResetTokenHash`, `invalidateActiveTokensByUserId` |
+| `PasswordHistoryRepository` | `findAllByUser_IdOrderByCreatedAtDesc` |
 | `CategoryRepository` | `findByUser_Id`, `findByNameAndUser_Id` |
-| `TransactionRepository` | `findByUser_Id`, `findByIdAndUser_Id`, `findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc`, `findByRecurrence_IdAndTransactionDate`, `id(UUID)` (lixo) |
+| `TransactionRepository` | `findByUser_Id`, `findByIdAndUser_Id`, `findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc`, `findByRecurrence_IdAndTransactionDate` |
 | `RecurrencesRepository` | `findByIdAndUser_Id`, `findAllByUser_Id` |
+| `MonthlyClosingRepository` | queries por `user_id` / ano / mês para fechamento sob demanda |
 
 Convenção: navegação de FK com `_` (`User_Id`) para não ambiguar.
