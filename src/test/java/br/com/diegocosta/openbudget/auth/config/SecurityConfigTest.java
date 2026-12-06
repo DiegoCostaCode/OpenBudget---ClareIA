@@ -2,9 +2,14 @@ package br.com.diegocosta.openbudget.auth.config;
 
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
 import br.com.diegocosta.openbudget.auth.model.User;
+import br.com.diegocosta.openbudget.auth.repositories.PasswordHistoryRepository;
 import br.com.diegocosta.openbudget.auth.repositories.UserRepository;
 import br.com.diegocosta.openbudget.auth.service.AuthService;
+import br.com.diegocosta.openbudget.auth.service.LoginAttemptService;
 import br.com.diegocosta.openbudget.auth.service.UserService;
+import br.com.diegocosta.openbudget.common.ratelimit.RateLimitFilter;
+import br.com.diegocosta.openbudget.common.ratelimit.RateLimitProperties;
+import br.com.diegocosta.openbudget.common.ratelimit.RateLimitService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
@@ -27,12 +32,17 @@ class SecurityConfigTest {
                     "api.security.token.acess-token-expiration=3600"
             )
             .withBean(UserRepository.class, () -> mock(UserRepository.class))
+            .withBean(PasswordHistoryRepository.class, () -> mock(PasswordHistoryRepository.class))
             .withUserConfiguration(
                     SecurityConfig.class,
                     PasswordConfig.class,
                     JwtTokenProvider.class,
                     JwtAuthenticationFilter.class,
+                    RateLimitProperties.class,
+                    RateLimitService.class,
+                    RateLimitFilter.class,
                     CustomUserDetailsService.class,
+                    LoginAttemptService.class,
                     AuthService.class,
                     UserService.class,
                     UserMapper.class
@@ -45,7 +55,9 @@ class SecurityConfigTest {
             assertNull(context.getStartupFailure(), () -> "Context failed to start: " + context.getStartupFailure());
             assertNotNull(context.getBean(SecurityFilterChain.class));
             assertNotNull(context.getBean(JwtAuthenticationFilter.class));
+            assertNotNull(context.getBean(RateLimitFilter.class));
             assertNotNull(context.getBean(CustomUserDetailsService.class));
+            assertNotNull(context.getBean(LoginAttemptService.class));
             assertNotNull(context.getBean(AuthService.class));
             assertNotNull(context.getBean(UserService.class));
         });
