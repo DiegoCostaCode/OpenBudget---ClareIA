@@ -10,6 +10,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -30,6 +31,12 @@ public class User extends BaseEntity implements UserDetails {
 
     @Column(name = "savings_target_percentage", precision = 5, scale = 2)
     private BigDecimal savingsTargetPercentage;
+
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts = 0;
+
+    @Column(name = "lockout_until")
+    private LocalDateTime lockoutUntil;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

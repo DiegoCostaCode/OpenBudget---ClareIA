@@ -4,7 +4,9 @@ import br.com.diegocosta.openbudget.auth.dto.user.UpdateSavingsTargetRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.user.UserRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.user.UserResponseDTO;
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
+import br.com.diegocosta.openbudget.auth.model.PasswordHistory;
 import br.com.diegocosta.openbudget.auth.model.User;
+import br.com.diegocosta.openbudget.auth.repositories.PasswordHistoryRepository;
 import br.com.diegocosta.openbudget.auth.repositories.UserRepository;
 import br.com.diegocosta.openbudget.common.exception.ResourceAlreadyExistsException;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,7 @@ import java.util.Optional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordHistoryRepository passwordHistoryRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
     private final AuthService authService;
@@ -31,6 +34,7 @@ public class UserService {
         return users.orElseThrow(() -> new UsernameNotFoundException("Invalid email or password"));
     }
 
+    @Transactional
     public UserResponseDTO createUser(UserRequestDTO userRequestDTO) {
 
         if (userRepository.findByEmail(userRequestDTO.email()).isPresent()) {
@@ -39,9 +43,15 @@ public class UserService {
 
         User user = userMapper.toEntity(userRequestDTO);
 
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        String encodedPassword = passwordEncoder.encode(user.getPassword());
+        user.setPassword(encodedPassword);
 
         userRepository.save(user);
+
+        PasswordHistory initialHistory = new PasswordHistory();
+        initialHistory.setUser(user);
+        initialHistory.setPasswordHash(encodedPassword);
+        passwordHistoryRepository.save(initialHistory);
 
         return userMapper.toDTO(user);
     }
