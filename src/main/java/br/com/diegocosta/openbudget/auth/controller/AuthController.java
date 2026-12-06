@@ -1,10 +1,12 @@
 package br.com.diegocosta.openbudget.auth.controller;
 
 import br.com.diegocosta.openbudget.auth.dto.login.LoginRequestDTO;
+import br.com.diegocosta.openbudget.auth.dto.passwordreset.*;
 import br.com.diegocosta.openbudget.auth.dto.user.UserResponseDTO;
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
 import br.com.diegocosta.openbudget.auth.model.User;
 import br.com.diegocosta.openbudget.auth.service.AuthService;
+import br.com.diegocosta.openbudget.auth.service.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -14,7 +16,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -22,12 +24,13 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/auth")
-@AllArgsConstructor
-@Tag(name = "Authentication", description = "Endpoints for authenticating users and managing active sessions")
+@RequiredArgsConstructor
+@Tag(name = "Authentication", description = "Endpoints for authenticating users, managing active sessions, and resetting passwords")
 public class AuthController {
 
     private final AuthService authService;
     private final UserMapper userMapper;
+    private final PasswordResetService passwordResetService;
 
     @Operation(
             summary = "Authenticate user",
@@ -46,6 +49,10 @@ public class AuthController {
             @ApiResponse(
                     responseCode = "401",
                     description = "Invalid credentials (bad email or password)."
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Too many failed login attempts or IP rate limit exceeded. Check Retry-After header."
             )
     })
     @PostMapping("/")
@@ -84,6 +91,91 @@ public class AuthController {
         return ResponseEntity.ok(
                 userMapper.toDTO(user)
         );
+    }
+
+    @Operation(
+            summary = "Request password reset code (step 1 of 3)",
+            description = "Generates a 6-digit verification code and sends it via email if the account exists. Subject to resend cooldown and rate limiting."
+    )
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Generic confirmation message returned whether or not the email is registered.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PasswordResetMessageResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid email format."
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Cooldown active or rate limit exceeded. Check Retry-After header."
+            ),
+            @ApiResponse(
+                    responseCode = "503",
+                    description = "Email provider temporarily unavailable."
+            )
+    })
+    @PostMapping("/forgot-password/")
+    public ResponseEntity<PasswordResetMessageResponseDTO> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequestDTO request
+    ) {
+        return ResponseEntity.ok(passwordResetService.requestPasswordReset(request));
+    }
+
+    @Operation(
+            summary = "Verify 6-digit password reset code (step 2 of 3)",
+            description = "Validates the 6-digit code sent by email. On success, consumes the code and returns a short-lived cryptographic reset token."
+    )
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Code verified. Use the returned resetToken in POST /auth/reset-password/.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = VerifyResetCodeResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid, expired, or exhausted reset code."
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Rate limit exceeded. Check Retry-After header."
+            )
+    })
+    @PostMapping("/verify-reset-code/")
+    public ResponseEntity<VerifyResetCodeResponseDTO> verifyResetCode(
+            @Valid @RequestBody VerifyResetCodeRequestDTO request
+    ) {
+        return ResponseEntity.ok(passwordResetService.verifyResetCode(request));
+    }
+
+    @Operation(
+            summary = "Reset account password (step 3 of 3)",
+            description = "Updates the user's password using the resetToken issued by POST /auth/verify-reset-code/ and clears any active login lockout."
+    )
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Password updated successfully.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PasswordResetMessageResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid/expired reset token or weak password."
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Rate limit exceeded. Check Retry-After header."
+            )
+    })
+    @PostMapping("/reset-password/")
+    public ResponseEntity<PasswordResetMessageResponseDTO> resetPassword(
+            @Valid @RequestBody ResetPasswordRequestDTO request
+    ) {
+        return ResponseEntity.ok(passwordResetService.resetPassword(request));
     }
 
 }

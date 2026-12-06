@@ -11,6 +11,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +24,7 @@ public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
+    private final LoginAttemptService loginAttemptService;
 
     @Value("${app.security.cookie.secure:false}")
     private Boolean cookieSecure;
@@ -41,15 +43,23 @@ public class AuthService {
     }
 
     public ResponseCookie login(LoginRequestDTO loginRequestDTO){
+        loginAttemptService.checkNotLocked(loginRequestDTO.email());
 
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        loginRequestDTO.email(),
-                        loginRequestDTO.password()
-                )
-        );
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            loginRequestDTO.email(),
+                            loginRequestDTO.password()
+                    )
+            );
+        } catch (AuthenticationException ex) {
+            loginAttemptService.recordFailedAttempt(loginRequestDTO.email());
+            throw ex;
+        }
 
         User user = (User) authentication.getPrincipal();
+        loginAttemptService.resetAttempts(user);
 
         String token = jwtTokenProvider.generateToken(user);
 
