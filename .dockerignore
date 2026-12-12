@@ -1,0 +1,14 @@
+.git
+.gitignore
+.gradle
+.idea
+.vscode
+.agents
+build
+out
+deploy
+.env
+.env.local
+.env.*.local
+*.log
+*.md
