@@ -8,10 +8,13 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 | Método | Rota | Auth | Body / Query | Resposta |
 |---|---|---|---|---|
 | GET | `/health` ou `/health/` | público | — | 200 / 503 `HealthResponseDTO` (`no-store`) |
-| POST | `/users/` | público | `UserRequestDTO` | 201 `UserResponseDTO{name,email,savingsTargetPercentage}` (409 duplicado, 429 rate limit) |
+| POST | `/users/` | público | `UserRequestDTO` | 201 `UserResponseDTO{name,email,savingsTargetPercentage,emailVerified}` + envia OTP de verificação (409 duplicado, 429 rate limit, 503 erro e-mail) |
 | PUT | `/users/savings-target/` | ✔ | `UpdateSavingsTargetRequestDTO` | 200 `UserResponseDTO` |
 | POST | `/auth/` | público | `LoginRequestDTO{email,password}` | 200 vazio + `Set-Cookie: acessToken=...` (401 inválido, 429 lockout/rate limit) |
 | GET | `/auth/` | cookie obrigatório (lê principal) | — | 200 `UserResponseDTO` ("me") |
+| GET | `/auth/required-info/` | cookie obrigatório | — | 200 `RequiredInfoResponseDTO{completed,emailVerified,pendingRequirements}` (401) |
+| POST | `/auth/email-verification/resend/` | público ou autenticado | `ResendEmailVerificationRequestDTO{email?}` (opcional se logado) | 200 `EmailVerificationMessageResponseDTO` (400/429/503) |
+| POST | `/auth/email-verification/verify/` | público ou autenticado | `VerifyEmailRequestDTO{email?,code}` (`email` opcional se logado) | 200 `EmailVerificationMessageResponseDTO` (400/429) |
 | POST | `/auth/forgot-password/` | público | `ForgotPasswordRequestDTO{email}` | 200 `PasswordResetMessageResponseDTO` (429 cooldown/rate limit, 503 erro e-mail) |
 | POST | `/auth/verify-reset-code/` | público | `VerifyResetCodeRequestDTO{email,code}` | 200 `VerifyResetCodeResponseDTO{resetToken,expiresInSeconds}` (400/429) |
 | POST | `/auth/reset-password/` | público | `ResetPasswordRequestDTO{resetToken,newPassword}` | 200 `PasswordResetMessageResponseDTO` (400/429) |
@@ -60,6 +63,12 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
    - Valida `resetToken` (não usado, não invalidado, não expirado), complexidade da senha (`≥6`, maiúscula + minúscula + dígito) e **impede reuso** da senha atual ou de qualquer hash em `app_auth.password_history`.
    - Atualiza senha, grava novo registro em `password_history`, limpa lockout (`loginAttemptService.resetAttempts`) e invalida o token. **Não faz login automático.**
 
+### Verificação de E-mail & Check de Informações Obrigatórias (`EmailVerificationService` + `EmailVerificationFilter`)
+- **Na criação de conta (`POST /users/`):** conta nasce com `email_verified = false` e dispara automaticamente código OTP de 6 dígitos (`EmailTemplate.EMAIL_VERIFICATION`, TTL padrão `15 min`).
+- **Para contas já existentes e pós-login (`GET /auth/required-info/`):** retorna `{ completed, emailVerified, pendingRequirements }` (enum extensível `RequiredAccountInfo`, iniciando com `EMAIL_VERIFICATION`) para o frontend conduzir a verificação imediatamente após o login.
+- **Reenvio e confirmação (`POST /auth/email-verification/resend/` e `POST /auth/email-verification/verify/`):** funcionam tanto **deslogado** (logo após cadastro, exigindo `email`, com anti-enumeração e proteção timing-safe) quanto **autenticado** (usando a sessão ativa, `email` opcional). Cooldown de `60s` (`429` + `Retry-After`) e máx. `5` tentativas por código (`@Transactional(noRollbackFor = InvalidVerificationCodeException.class)`).
+- **Hard Gate (`EmailVerificationFilter`):** registrado após `RateLimitFilter`; bloqueia com **`403 Forbidden`** (`ErrorResponse` JSON) chamadas autenticadas de contas com `emailVerified == false` para `/transaction/**`, `/category/**`, `/recurrence/**` e `/savings/**`, liberando `/auth/**`, `/users/**` e `/health/**`. Assim que o e-mail é verificado, o acesso é liberado imediatamente na próxima requisição sem relogar.
+
 ---
 
 ## Camada de E-mail Orientada a Templates (`common/mail/`)
@@ -69,8 +78,8 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 - **Implementações** (ativadas por `app.mail.provider` / `MAIL_PROVIDER`):
   - `log` (padrão): `LogEmailSender` imprime destinatário, `EmailTemplate` e `params` no log.
   - `brevo`: `BrevoEmailSender` faz `POST` na API HTTP v3 (`https://api.brevo.com/v3/smtp/email`) com header `api-key` (`MAIL_API_KEY`) enviando `{ templateId, to, params }` (e `sender` somente se `MAIL_FROM_EMAIL` não estiver vazio, via `@JsonInclude(NON_NULL)`).
-- **Mapeamento de templates:** `app.mail.templates.<propertyKey>` (ex.: `app.mail.templates.password-reset=${MAIL_TEMPLATE_PASSWORD_RESET:}`).
-- **Parâmetros de `EmailTemplate.PASSWORD_RESET`:** `name`, `code`, `ttlMinutes` (na Brevo: `{{ params.name }}`, `{{ params.code }}`, `{{ params.ttlMinutes }}`).
+- **Mapeamento de templates:** `app.mail.templates.<propertyKey>` (ex.: `app.mail.templates.password-reset=${MAIL_TEMPLATE_PASSWORD_RESET:}`, `app.mail.templates.email-verification=${MAIL_TEMPLATE_EMAIL_VERIFICATION:}`).
+- **Parâmetros de `EmailTemplate.PASSWORD_RESET` e `EmailTemplate.EMAIL_VERIFICATION`:** `name`, `code`, `ttlMinutes` (na Brevo: `{{ params.name }}`, `{{ params.code }}`, `{{ params.ttlMinutes }}`).
 
 ---
 
@@ -87,6 +96,8 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 | `LOGIN` | `POST /auth/` | 20 req / 900s | IP |
 | `PASSWORD_RESET` | `POST /auth/forgot-password/` | 5 req / 900s | IP |
 | `PASSWORD_RESET_VERIFY` | `POST /auth/verify-reset-code/`, `POST /auth/reset-password/` | 10 req / 900s | IP |
+| `EMAIL_VERIFICATION_SEND` | `POST /auth/email-verification/resend/` | 5 req / 900s | IP |
+| `EMAIL_VERIFICATION_VERIFY` | `POST /auth/email-verification/verify/` | 10 req / 900s | IP |
 | `DEFAULT_API` | Demais rotas | 120 req / 60s | `user:<id>` se autenticado, senão IP |
 
 ---

@@ -1,11 +1,13 @@
 package br.com.diegocosta.openbudget.auth.controller;
 
+import br.com.diegocosta.openbudget.auth.dto.emailverification.*;
 import br.com.diegocosta.openbudget.auth.dto.login.LoginRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.passwordreset.*;
 import br.com.diegocosta.openbudget.auth.dto.user.UserResponseDTO;
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
 import br.com.diegocosta.openbudget.auth.model.User;
 import br.com.diegocosta.openbudget.auth.service.AuthService;
+import br.com.diegocosta.openbudget.auth.service.EmailVerificationService;
 import br.com.diegocosta.openbudget.auth.service.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -31,6 +33,7 @@ public class AuthController {
     private final AuthService authService;
     private final UserMapper userMapper;
     private final PasswordResetService passwordResetService;
+    private final EmailVerificationService emailVerificationService;
 
     @Operation(
             summary = "Authenticate user",
@@ -90,6 +93,89 @@ public class AuthController {
 
         return ResponseEntity.ok(
                 userMapper.toDTO(user)
+        );
+    }
+
+    @Operation(
+            summary = "Check mandatory account information requirements",
+            description = "Returns whether the authenticated user has completed all mandatory account requirements (e.g., email verification) and lists any pending requirements."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Successfully retrieved mandatory requirements status.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = RequiredInfoResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized. Authentication cookie is missing or invalid."
+            )
+    })
+    @GetMapping("/required-info/")
+    public ResponseEntity<RequiredInfoResponseDTO> requiredInfo() {
+        User user = authService.getAutheticatedUser();
+        return ResponseEntity.ok(emailVerificationService.getRequiredInfo(user));
+    }
+
+    @Operation(
+            summary = "Resend 6-digit email verification code",
+            description = "Sends a new 6-digit OTP verification code to the user's email. Works both authenticated (using the active session cookie; body is optional) and unauthenticated (email in request body is required). Subject to resend cooldown and rate limiting."
+    )
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Verification code dispatched (or generic confirmation when unauthenticated).",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = EmailVerificationMessageResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid email format, missing email when unauthenticated, or email mismatch."
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Cooldown active or rate limit exceeded. Check Retry-After header."
+            ),
+            @ApiResponse(
+                    responseCode = "503",
+                    description = "Email provider temporarily unavailable."
+            )
+    })
+    @PostMapping("/email-verification/resend/")
+    public ResponseEntity<EmailVerificationMessageResponseDTO> resendEmailVerification(
+            @Valid @RequestBody(required = false) ResendEmailVerificationRequestDTO request
+    ) {
+        return ResponseEntity.ok(
+                emailVerificationService.resendVerificationCode(authService.getOptionalAuthenticatedUser(), request)
+        );
+    }
+
+    @Operation(
+            summary = "Verify email address using 6-digit OTP code",
+            description = "Validates the 6-digit verification code sent by email and marks the account email as verified. Works both authenticated (email optional) and unauthenticated (email required)."
+    )
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Email verified successfully.",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = EmailVerificationMessageResponseDTO.class))
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid, expired, or exhausted verification code, or missing email when unauthenticated."
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Rate limit exceeded. Check Retry-After header."
+            )
+    })
+    @PostMapping("/email-verification/verify/")
+    public ResponseEntity<EmailVerificationMessageResponseDTO> verifyEmail(
+            @Valid @RequestBody VerifyEmailRequestDTO request
+    ) {
+        return ResponseEntity.ok(
+                emailVerificationService.verifyEmail(authService.getOptionalAuthenticatedUser(), request)
         );
     }
 

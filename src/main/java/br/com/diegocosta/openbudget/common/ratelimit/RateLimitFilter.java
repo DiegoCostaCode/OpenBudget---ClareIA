@@ -91,6 +91,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
                     || path.startsWith("/auth/reset-password")) {
                 return RateLimitTier.PASSWORD_RESET_VERIFY;
             }
+            if (path.startsWith("/auth/email-verification/resend")) {
+                return RateLimitTier.EMAIL_VERIFICATION_SEND;
+            }
+            if (path.startsWith("/auth/email-verification/verify")) {
+                return RateLimitTier.EMAIL_VERIFICATION_VERIFY;
+            }
         }
 
         return RateLimitTier.DEFAULT_API;

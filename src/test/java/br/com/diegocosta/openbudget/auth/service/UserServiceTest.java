@@ -40,6 +40,9 @@ class UserServiceTest {
     @Mock
     private AuthService authService;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     @InjectMocks
     private UserService userService;
 
@@ -53,7 +56,7 @@ class UserServiceTest {
         when(authService.getAutheticatedUser()).thenReturn(user);
 
         UpdateSavingsTargetRequestDTO requestDTO = new UpdateSavingsTargetRequestDTO(new BigDecimal("50.00"));
-        UserResponseDTO responseDTO = new UserResponseDTO("Diego", "diego@example.com", new BigDecimal("50.00"));
+        UserResponseDTO responseDTO = new UserResponseDTO("Diego", "diego@example.com", new BigDecimal("50.00"), true);
 
         when(userMapper.toDTO(user)).thenReturn(responseDTO);
 
@@ -77,7 +80,7 @@ class UserServiceTest {
         when(userRepository.findByEmail("diego@example.com")).thenReturn(java.util.Optional.empty());
         when(userMapper.toEntity(requestDTO)).thenReturn(user);
         when(passwordEncoder.encode("StrongPass1")).thenReturn("bcrypt-initial-hash");
-        when(userMapper.toDTO(user)).thenReturn(new UserResponseDTO("Diego", "diego@example.com", null));
+        when(userMapper.toDTO(user)).thenReturn(new UserResponseDTO("Diego", "diego@example.com", null, false));
 
         userService.createUser(requestDTO);
 
@@ -85,5 +88,6 @@ class UserServiceTest {
         verify(passwordHistoryRepository).save(argThat(history ->
                 history.getUser() == user && "bcrypt-initial-hash".equals(history.getPasswordHash())
         ));
+        verify(emailVerificationService).sendInitialVerificationCode(user);
     }
 }

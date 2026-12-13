@@ -15,6 +15,8 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -33,13 +35,18 @@ public class AuthService {
     private String cookieSameSite;
 
     public User getAutheticatedUser(){
+        return getOptionalAuthenticatedUser()
+                .orElseThrow(() -> new BadCredentialsException("Authentication required"));
+    }
+
+    public Optional<User> getOptionalAuthenticatedUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication == null || !(authentication.getPrincipal() instanceof User user)) {
-            throw new BadCredentialsException("Authentication required");
+            return Optional.empty();
         }
 
-        return user;
+        return Optional.of(user);
     }
 
     public ResponseCookie login(LoginRequestDTO loginRequestDTO){

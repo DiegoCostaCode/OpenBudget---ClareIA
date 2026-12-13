@@ -34,8 +34,8 @@ Mantenha esta lista fiel ao estado atual do código: ao corrigir um item, **remo
   **Nunca** faça `TransactionService`/`CategoryService`/`AuthService` depender de `RecurrenceService`/`RecurrenceMapper`
   (Spring Boot proíbe ciclos por padrão → app não sobe).
 - **Flyway + `ddl-auto=validate`**: qualquer alteração em `@Entity`/`@Column` sem migration `V<N>__*.sql` correspondente impede a aplicação de subir.
-- **`FilterRegistrationBean` no `SecurityConfig`**: `RateLimitFilter` é um `@Component` `OncePerRequestFilter`. O bean `rateLimitFilterRegistration` com `setEnabled(false)` é obrigatório para o Spring Boot não registrá-lo duas vezes (no container servlet + no `SecurityFilterChain`).
-- **`@Transactional(noRollbackFor = InvalidResetCodeException.class)`** em `PasswordResetService.verifyResetCode`: não remova — é o que garante que o incremento de `failedAttempts` seja persistido no banco mesmo quando a exceção de código inválido é lançada.
+- **`FilterRegistrationBean` no `SecurityConfig`**: `RateLimitFilter` e `EmailVerificationFilter` são `@Component` `OncePerRequestFilter`. Os beans `rateLimitFilterRegistration` e `emailVerificationFilterRegistration` com `setEnabled(false)` são obrigatórios para o Spring Boot não registrá-los duas vezes (no container servlet + no `SecurityFilterChain`).
+- **`@Transactional(noRollbackFor = ...)`** em `PasswordResetService.verifyResetCode` (`InvalidResetCodeException`) e `EmailVerificationService.verifyEmail` (`InvalidVerificationCodeException`): não remova — é o que garante que o incremento de `failedAttempts` seja persistido no banco mesmo quando a exceção de código inválido é lançada.
 - **`@AllArgsConstructor` + campo `@Value`**: o campo entra no construtor e quebra a injeção. Use `@RequiredArgsConstructor`.
 - **Typos legados são contrato**: cookie `acessToken`, chave `api.sercurity.token.issuer`, `acess-token-expiration`, `getAutheticatedUser()`, colunas `last_occurence`, `ocurrences`, `e_mail`.
 - **Barra final nas rotas**: siga `@PostMapping("/")`; ao liberar rota em `SecurityConfig`, considere ambos os paths ou a convenção com `/`.

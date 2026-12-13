@@ -15,6 +15,7 @@
 | `V3` | `V3__add_savings_target_to_users.sql` | Adiciona `savings_target_percentage` em `app_auth.users` |
 | `V4` | `V4__obsidian_clarity_backend_evolution.sql` | Adiciona `active`, `tag`, `day_of_month` em `finance.recurrences` e garante categoria default `'Outros'` |
 | `V5` | `V5__add_password_reset_and_login_cooldown.sql` | Adiciona `failed_login_attempts` e `lockout_until` em `app_auth.users`; cria `app_auth.password_reset_tokens` e `app_auth.password_history` (com backfill das senhas existentes) |
+| `V6` | `V6__add_email_verification.sql` | Adiciona `email_verified` (`DEFAULT FALSE`) e `email_verified_at` em `app_auth.users`; cria `app_auth.email_verification_tokens` |
 
 ## Conexão (`application.properties`)
 
@@ -128,6 +129,8 @@ erDiagram
 | `savings_target_percentage` | `BigDecimal savingsTargetPercentage` | `NUMERIC(5,2)`, nullable (fallback `30.00`) |
 | `failed_login_attempts` | `int failedLoginAttempts` | not null, default `0` |
 | `lockout_until` | `LocalDateTime lockoutUntil` | nullable; preenchido após `max-failed-attempts` erros |
+| `email_verified` | `boolean emailVerified` | not null, default `false` |
+| `email_verified_at` | `LocalDateTime emailVerifiedAt` | nullable; preenchido ao confirmar OTP de e-mail |
 
 #### `app_auth.password_reset_tokens` — `auth/model/PasswordResetToken.java`
 | Coluna | Java | Restrições |
@@ -151,6 +154,18 @@ erDiagram
 | `password_hash` | `String passwordHash` | not null, hash BCrypt de cada senha já utilizada |
 
 Índice: `idx_password_history_user_created (user_id, created_at DESC)`. Populado no signup (`UserService.createUser`), no reset (`PasswordResetService.resetPassword`) e via backfill na `V5`.
+
+#### `app_auth.email_verification_tokens` — `auth/model/EmailVerificationToken.java`
+| Coluna | Java | Restrições |
+|---|---|---|
+| `user_id` | `User user` | FK → `app_auth.users(id)` (`ON DELETE CASCADE`) |
+| `code_hash` | `String codeHash` | not null, BCrypt do código OTP de 6 dígitos |
+| `code_expires_at` | `LocalDateTime codeExpiresAt` | not null (padrão `+15 min`) |
+| `failed_attempts` | `int failedAttempts` | not null, default `0` (invalida ao atingir `5`) |
+| `verified_at` | `LocalDateTime verifiedAt` | nullable; preenchido ao verificar e-mail |
+| `invalidated` | `boolean invalidated` | not null, default `false` |
+
+Índice: `idx_email_verification_tokens_user_created (user_id, created_at DESC)`.
 
 ### Schema `finance`
 
@@ -198,7 +213,7 @@ Armazena fechamentos mensais materializados por usuário (`uk_monthly_closing_us
 | `TransactionType` | `INCOME`, `EXPENSE` | **só adicione novos valores no final** (`transactions.type` é ORDINAL) |
 | `TransactionFrequency` | `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` | `switch` exaustivo em vários lugares |
 | `FinancialHealthStatus` | `HEALTHY`, `WARNING`, `CRITICAL` | usado no `ProjectionSummaryDTO` |
-| `EmailTemplate` | `PASSWORD_RESET("password-reset")` | mapeia chave de domínio → `app.mail.templates.<key>` |
+| `EmailTemplate` | `PASSWORD_RESET("password-reset")`, `EMAIL_VERIFICATION("email-verification")` | mapeia chave de domínio → `app.mail.templates.<key>` |
 
 ## Repositórios (derived queries)
 
@@ -207,6 +222,7 @@ Armazena fechamentos mensais materializados por usuário (`uk_monthly_closing_us
 | `UserRepository` | `findByEmail` |
 | `PasswordResetTokenRepository` | `findTopByUser_IdOrderByCreatedAtDesc`, `findTopByUser_IdAndInvalidatedFalseAndUsedAtIsNullAndVerifiedAtIsNullOrderByCreatedAtDesc`, `findByResetTokenHash`, `invalidateActiveTokensByUserId` |
 | `PasswordHistoryRepository` | `findAllByUser_IdOrderByCreatedAtDesc` |
+| `EmailVerificationTokenRepository` | `findTopByUser_IdOrderByCreatedAtDesc`, `findTopByUser_IdAndInvalidatedFalseAndVerifiedAtIsNullOrderByCreatedAtDesc`, `invalidateActiveTokensByUserId` |
 | `CategoryRepository` | `findByUser_Id`, `findByNameAndUser_Id` |
 | `TransactionRepository` | `findByUser_Id`, `findByIdAndUser_Id`, `findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc`, `findByRecurrence_IdAndTransactionDate` |
 | `RecurrencesRepository` | `findByIdAndUser_Id`, `findAllByUser_Id` |

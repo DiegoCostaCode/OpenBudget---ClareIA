@@ -38,6 +38,12 @@ public class User extends BaseEntity implements UserDetails {
     @Column(name = "lockout_until")
     private LocalDateTime lockoutUntil;
 
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = false;
+
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of();

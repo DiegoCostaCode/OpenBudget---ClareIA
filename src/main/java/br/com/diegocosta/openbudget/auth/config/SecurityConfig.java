@@ -31,7 +31,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticationFilter jwtAuthenticationFilter,
-            RateLimitFilter rateLimitFilter
+            RateLimitFilter rateLimitFilter,
+            EmailVerificationFilter emailVerificationFilter
     ) throws Exception {
         return http
                 .cors(cors -> cors.configurationSource(corsConfiguration()))
@@ -57,12 +58,23 @@ public class SecurityConfig {
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
+                .addFilterAfter(emailVerificationFilter, RateLimitFilter.class)
                 .build();
     }
 
     @Bean
     public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter rateLimitFilter) {
         FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(rateLimitFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<EmailVerificationFilter> emailVerificationFilterRegistration(
+            EmailVerificationFilter emailVerificationFilter
+    ) {
+        FilterRegistrationBean<EmailVerificationFilter> registration =
+                new FilterRegistrationBean<>(emailVerificationFilter);
         registration.setEnabled(false);
         return registration;
     }

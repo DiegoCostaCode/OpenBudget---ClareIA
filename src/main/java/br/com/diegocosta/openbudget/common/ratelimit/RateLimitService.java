@@ -35,6 +35,8 @@ public class RateLimitService {
             case LOGIN -> properties.getLogin();
             case PASSWORD_RESET -> properties.getPasswordReset();
             case PASSWORD_RESET_VERIFY -> properties.getPasswordResetVerify();
+            case EMAIL_VERIFICATION_SEND -> properties.getEmailVerificationSend();
+            case EMAIL_VERIFICATION_VERIFY -> properties.getEmailVerificationVerify();
             case DEFAULT_API -> properties.getDefaultApi();
         };
     }

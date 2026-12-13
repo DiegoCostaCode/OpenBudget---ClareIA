@@ -1,11 +1,15 @@
 package br.com.diegocosta.openbudget.auth.controller;
 
+import br.com.diegocosta.openbudget.auth.dto.emailverification.*;
 import br.com.diegocosta.openbudget.auth.dto.passwordreset.*;
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
+import br.com.diegocosta.openbudget.auth.model.User;
 import br.com.diegocosta.openbudget.auth.service.AuthService;
+import br.com.diegocosta.openbudget.auth.service.EmailVerificationService;
 import br.com.diegocosta.openbudget.auth.service.PasswordResetService;
 import br.com.diegocosta.openbudget.common.exception.GlobalExceptionHandler;
 import br.com.diegocosta.openbudget.common.exception.InvalidResetCodeException;
+import br.com.diegocosta.openbudget.common.exception.InvalidVerificationCodeException;
 import br.com.diegocosta.openbudget.common.exception.TooManyRequestsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,11 +19,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.util.List;
+import java.util.Optional;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -35,11 +44,19 @@ class AuthControllerTest {
     @Mock
     private PasswordResetService passwordResetService;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        AuthController controller = new AuthController(authService, userMapper, passwordResetService);
+        AuthController controller = new AuthController(
+                authService,
+                userMapper,
+                passwordResetService,
+                emailVerificationService
+        );
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -121,5 +138,101 @@ class AuthControllerTest {
                         .content("{\"resetToken\":\"valid-token\",\"newPassword\":\"NewStrong123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Password has been reset successfully."));
+    }
+
+    @Test
+    @DisplayName("GET /auth/required-info/ returns pending EMAIL_VERIFICATION for unverified authenticated user")
+    void shouldReturnPendingRequirementsForUnverifiedUser() throws Exception {
+        User user = new User();
+        user.setEmail("legacy@example.com");
+        user.setEmailVerified(false);
+
+        when(authService.getAutheticatedUser()).thenReturn(user);
+        when(emailVerificationService.getRequiredInfo(user))
+                .thenReturn(new RequiredInfoResponseDTO(false, false, List.of(RequiredAccountInfo.EMAIL_VERIFICATION)));
+
+        mockMvc.perform(get("/auth/required-info/"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.completed").value(false))
+                .andExpect(jsonPath("$.emailVerified").value(false))
+                .andExpect(jsonPath("$.pendingRequirements[0]").value("EMAIL_VERIFICATION"));
+    }
+
+    @Test
+    @DisplayName("GET /auth/required-info/ returns 401 when unauthenticated")
+    void shouldReturn401OnRequiredInfoWhenUnauthenticated() throws Exception {
+        when(authService.getAutheticatedUser()).thenThrow(new BadCredentialsException("Authentication required"));
+
+        mockMvc.perform(get("/auth/required-info/"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    @DisplayName("POST /auth/email-verification/resend/ returns 200 without body when authenticated")
+    void shouldResendVerificationWithoutBodyWhenAuthenticated() throws Exception {
+        User user = new User();
+        user.setEmail("legacy@example.com");
+        when(authService.getOptionalAuthenticatedUser()).thenReturn(Optional.of(user));
+        when(emailVerificationService.resendVerificationCode(any(), any()))
+                .thenReturn(new EmailVerificationMessageResponseDTO("Verification code has been sent to your email."));
+
+        mockMvc.perform(post("/auth/email-verification/resend/"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Verification code has been sent to your email."));
+    }
+
+    @Test
+    @DisplayName("POST /auth/email-verification/resend/ returns 429 with Retry-After on cooldown")
+    void shouldReturn429OnEmailVerificationResendCooldown() throws Exception {
+        when(authService.getOptionalAuthenticatedUser()).thenReturn(Optional.empty());
+        when(emailVerificationService.resendVerificationCode(any(), any()))
+                .thenThrow(new TooManyRequestsException("Please wait 30 seconds before requesting a new verification code.", 30));
+
+        mockMvc.perform(post("/auth/email-verification/resend/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"diego@example.com\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "30"))
+                .andExpect(jsonPath("$.status").value(429));
+    }
+
+    @Test
+    @DisplayName("POST /auth/email-verification/verify/ rejects non-6-digit code with 400")
+    void shouldRejectInvalidEmailVerificationCodeFormat() throws Exception {
+        mockMvc.perform(post("/auth/email-verification/verify/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"diego@example.com\",\"code\":\"12ab\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    @DisplayName("POST /auth/email-verification/verify/ returns 400 when verification code is invalid")
+    void shouldReturn400WhenEmailVerificationCodeIsInvalid() throws Exception {
+        when(authService.getOptionalAuthenticatedUser()).thenReturn(Optional.empty());
+        when(emailVerificationService.verifyEmail(any(), any()))
+                .thenThrow(new InvalidVerificationCodeException("Invalid or expired verification code"));
+
+        mockMvc.perform(post("/auth/email-verification/verify/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"diego@example.com\",\"code\":\"123456\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid or expired verification code"));
+    }
+
+    @Test
+    @DisplayName("POST /auth/email-verification/verify/ returns 200 when code is valid")
+    void shouldReturn200WhenEmailVerificationSucceeds() throws Exception {
+        when(authService.getOptionalAuthenticatedUser()).thenReturn(Optional.empty());
+        when(emailVerificationService.verifyEmail(any(), any()))
+                .thenReturn(new EmailVerificationMessageResponseDTO("Email verified successfully."));
+
+        mockMvc.perform(post("/auth/email-verification/verify/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"diego@example.com\",\"code\":\"123456\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Email verified successfully."));
     }
 }

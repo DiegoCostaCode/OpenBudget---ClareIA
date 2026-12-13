@@ -27,13 +27,13 @@ public class UserController {
 
     @Operation(
             summary = "Register a new user",
-            description = "Creates a new user profile with encoded password (BCrypt). The email must be unique across the platform."
+            description = "Creates a new user profile with encoded password (BCrypt) and dispatches a 6-digit email verification code. The email must be unique across the platform."
     )
     @SecurityRequirements // Public endpoint, registration does not require existing session
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
-                    description = "User created successfully.",
+                    description = "User created successfully and verification code sent by email.",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserResponseDTO.class))
             ),
             @ApiResponse(
@@ -43,6 +43,10 @@ public class UserController {
             @ApiResponse(
                     responseCode = "409",
                     description = "Conflict. A user with the provided email already exists."
+            ),
+            @ApiResponse(
+                    responseCode = "503",
+                    description = "Email provider temporarily unavailable."
             )
     })
     @PostMapping("/")

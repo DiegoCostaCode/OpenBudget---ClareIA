@@ -30,6 +30,8 @@ class RateLimitFilterTest {
         properties.setLogin(new RateLimitProperties.Rule(2, 900));
         properties.setPasswordReset(new RateLimitProperties.Rule(1, 900));
         properties.setPasswordResetVerify(new RateLimitProperties.Rule(2, 900));
+        properties.setEmailVerificationSend(new RateLimitProperties.Rule(1, 900));
+        properties.setEmailVerificationVerify(new RateLimitProperties.Rule(2, 900));
         properties.setDefaultApi(new RateLimitProperties.Rule(2, 60));
 
         RateLimitService service = new RateLimitService(properties);
@@ -162,6 +164,33 @@ class RateLimitFilterTest {
         MockHttpServletRequest verify1 = new MockHttpServletRequest("POST", "/auth/verify-reset-code/");
         verify1.setServletPath("/auth/verify-reset-code/");
         verify1.setRemoteAddr("203.0.113.50");
+        MockHttpServletResponse verifyRes1 = new MockHttpServletResponse();
+        filter.doFilter(verify1, verifyRes1, chain);
+        assertEquals(200, verifyRes1.getStatus());
+    }
+
+    @Test
+    @DisplayName("Should use separate rate limit buckets for email-verification resend vs verify")
+    void shouldSeparateEmailVerificationResendAndVerifyBuckets() throws Exception {
+        FilterChain chain = mock(FilterChain.class);
+
+        MockHttpServletRequest resend1 = new MockHttpServletRequest("POST", "/auth/email-verification/resend/");
+        resend1.setServletPath("/auth/email-verification/resend/");
+        resend1.setRemoteAddr("203.0.113.60");
+        MockHttpServletResponse resendRes1 = new MockHttpServletResponse();
+        filter.doFilter(resend1, resendRes1, chain);
+        assertEquals(200, resendRes1.getStatus());
+
+        MockHttpServletRequest resend2 = new MockHttpServletRequest("POST", "/auth/email-verification/resend/");
+        resend2.setServletPath("/auth/email-verification/resend/");
+        resend2.setRemoteAddr("203.0.113.60");
+        MockHttpServletResponse resendRes2 = new MockHttpServletResponse();
+        filter.doFilter(resend2, resendRes2, chain);
+        assertEquals(429, resendRes2.getStatus());
+
+        MockHttpServletRequest verify1 = new MockHttpServletRequest("POST", "/auth/email-verification/verify/");
+        verify1.setServletPath("/auth/email-verification/verify/");
+        verify1.setRemoteAddr("203.0.113.60");
         MockHttpServletResponse verifyRes1 = new MockHttpServletResponse();
         filter.doFilter(verify1, verifyRes1, chain);
         assertEquals(200, verifyRes1.getStatus());

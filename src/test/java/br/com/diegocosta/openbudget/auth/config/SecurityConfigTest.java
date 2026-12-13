@@ -2,11 +2,14 @@ package br.com.diegocosta.openbudget.auth.config;
 
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
 import br.com.diegocosta.openbudget.auth.model.User;
+import br.com.diegocosta.openbudget.auth.repositories.EmailVerificationTokenRepository;
 import br.com.diegocosta.openbudget.auth.repositories.PasswordHistoryRepository;
 import br.com.diegocosta.openbudget.auth.repositories.UserRepository;
 import br.com.diegocosta.openbudget.auth.service.AuthService;
+import br.com.diegocosta.openbudget.auth.service.EmailVerificationService;
 import br.com.diegocosta.openbudget.auth.service.LoginAttemptService;
 import br.com.diegocosta.openbudget.auth.service.UserService;
+import br.com.diegocosta.openbudget.common.mail.EmailSender;
 import br.com.diegocosta.openbudget.common.ratelimit.RateLimitFilter;
 import br.com.diegocosta.openbudget.common.ratelimit.RateLimitProperties;
 import br.com.diegocosta.openbudget.common.ratelimit.RateLimitService;
@@ -33,16 +36,20 @@ class SecurityConfigTest {
             )
             .withBean(UserRepository.class, () -> mock(UserRepository.class))
             .withBean(PasswordHistoryRepository.class, () -> mock(PasswordHistoryRepository.class))
+            .withBean(EmailVerificationTokenRepository.class, () -> mock(EmailVerificationTokenRepository.class))
+            .withBean(EmailSender.class, () -> mock(EmailSender.class))
             .withUserConfiguration(
                     SecurityConfig.class,
                     PasswordConfig.class,
                     JwtTokenProvider.class,
                     JwtAuthenticationFilter.class,
+                    EmailVerificationFilter.class,
                     RateLimitProperties.class,
                     RateLimitService.class,
                     RateLimitFilter.class,
                     CustomUserDetailsService.class,
                     LoginAttemptService.class,
+                    EmailVerificationService.class,
                     AuthService.class,
                     UserService.class,
                     UserMapper.class
@@ -56,8 +63,10 @@ class SecurityConfigTest {
             assertNotNull(context.getBean(SecurityFilterChain.class));
             assertNotNull(context.getBean(JwtAuthenticationFilter.class));
             assertNotNull(context.getBean(RateLimitFilter.class));
+            assertNotNull(context.getBean(EmailVerificationFilter.class));
             assertNotNull(context.getBean(CustomUserDetailsService.class));
             assertNotNull(context.getBean(LoginAttemptService.class));
+            assertNotNull(context.getBean(EmailVerificationService.class));
             assertNotNull(context.getBean(AuthService.class));
             assertNotNull(context.getBean(UserService.class));
         });
