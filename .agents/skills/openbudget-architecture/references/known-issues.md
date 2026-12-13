@@ -21,8 +21,7 @@ Mantenha esta lista fiel ao estado atual do código: ao corrigir um item, **remo
 ## 🟡 Débito técnico / estilo
 
 - `show-sql=true` em `application.properties` não é propriedade válida do Spring Boot (correto: `spring.jpa.show-sql=true`).
-- `api.security.token.refresh-token-expiration` configurado mas refresh token não está implementado.
-- `LoginResponseDTO` não é usado (token vai no cookie `acessToken`).
+- `LoginResponseDTO` não é usado (tokens vão nos cookies `acessToken` e `refreshToken`).
 - Mappers de `finance` dependem de `CategoryService` (lookup em banco dentro do mapper) — mantenha o padrão por consistência ou refatore tudo junto.
 - Brevo sem domínio próprio: atualmente usando remetente único verificado (`Freemail`), sujeito a cair em Spam por políticas DMARC de Gmail/Yahoo/Microsoft até autenticar domínio próprio no DNS.
 
@@ -34,8 +33,8 @@ Mantenha esta lista fiel ao estado atual do código: ao corrigir um item, **remo
   **Nunca** faça `TransactionService`/`CategoryService`/`AuthService` depender de `RecurrenceService`/`RecurrenceMapper`
   (Spring Boot proíbe ciclos por padrão → app não sobe).
 - **Flyway + `ddl-auto=validate`**: qualquer alteração em `@Entity`/`@Column` sem migration `V<N>__*.sql` correspondente impede a aplicação de subir.
-- **`FilterRegistrationBean` no `SecurityConfig`**: `RateLimitFilter` é um `@Component` `OncePerRequestFilter`. O bean `rateLimitFilterRegistration` com `setEnabled(false)` é obrigatório para o Spring Boot não registrá-lo duas vezes (no container servlet + no `SecurityFilterChain`).
-- **`@Transactional(noRollbackFor = InvalidResetCodeException.class)`** em `PasswordResetService.verifyResetCode`: não remova — é o que garante que o incremento de `failedAttempts` seja persistido no banco mesmo quando a exceção de código inválido é lançada.
+- **`FilterRegistrationBean` no `SecurityConfig`**: `RateLimitFilter` e `EmailVerificationFilter` são `@Component` `OncePerRequestFilter`. Os beans `rateLimitFilterRegistration` e `emailVerificationFilterRegistration` com `setEnabled(false)` são obrigatórios para o Spring Boot não registrá-los duas vezes (no container servlet + no `SecurityFilterChain`).
+- **`@Transactional(noRollbackFor = ...)`** em `PasswordResetService.verifyResetCode` (`InvalidResetCodeException`), `EmailVerificationService.verifyEmail` (`InvalidVerificationCodeException`) e `RefreshTokenService.rotate` (`InvalidRefreshTokenException`): não remova — garante persistência do contador de erros / revogação da família de refresh tokens mesmo lançando exceção.
 - **`@AllArgsConstructor` + campo `@Value`**: o campo entra no construtor e quebra a injeção. Use `@RequiredArgsConstructor`.
 - **Typos legados são contrato**: cookie `acessToken`, chave `api.sercurity.token.issuer`, `acess-token-expiration`, `getAutheticatedUser()`, colunas `last_occurence`, `ocurrences`, `e_mail`.
 - **Barra final nas rotas**: siga `@PostMapping("/")`; ao liberar rota em `SecurityConfig`, considere ambos os paths ou a convenção com `/`.

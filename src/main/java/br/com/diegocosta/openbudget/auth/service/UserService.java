@@ -26,6 +26,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
     private final AuthService authService;
+    private final EmailVerificationService emailVerificationService;
 
     public User findByEmail(String email) {
 
@@ -52,6 +53,8 @@ public class UserService {
         initialHistory.setUser(user);
         initialHistory.setPasswordHash(encodedPassword);
         passwordHistoryRepository.save(initialHistory);
+
+        emailVerificationService.sendInitialVerificationCode(user);
 
         return userMapper.toDTO(user);
     }

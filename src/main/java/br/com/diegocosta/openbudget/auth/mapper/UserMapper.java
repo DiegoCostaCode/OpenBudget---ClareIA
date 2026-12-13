@@ -25,7 +25,8 @@ public class UserMapper implements IBaseMapper<User, UserRequestDTO, UserRespons
         return new UserResponseDTO(
                 entity.getName(),
                 entity.getEmail(),
-                entity.getSavingsTargetPercentage()
+                entity.getSavingsTargetPercentage(),
+                entity.isEmailVerified()
         );
     }
 }

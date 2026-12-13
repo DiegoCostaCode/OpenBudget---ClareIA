@@ -52,6 +52,9 @@ class PasswordResetServiceTest {
     @Mock
     private LoginAttemptService loginAttemptService;
 
+    @Mock
+    private RefreshTokenService refreshTokenService;
+
     @InjectMocks
     private PasswordResetService passwordResetService;
 
@@ -243,6 +246,7 @@ class PasswordResetServiceTest {
                 h.getUser() == user && "new-bcrypt-hash".equals(h.getPasswordHash())
         ));
         verify(loginAttemptService).resetAttempts(user);
+        verify(refreshTokenService).revokeAllForUser(user.getId());
         verify(tokenRepository).save(token);
     }
 

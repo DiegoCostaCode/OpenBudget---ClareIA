@@ -4,7 +4,8 @@ import java.util.Locale;
 
 public enum EmailTemplate {
 
-    PASSWORD_RESET("password-reset");
+    PASSWORD_RESET("password-reset"),
+    EMAIL_VERIFICATION("email-verification");
 
     private final String propertyKey;
 

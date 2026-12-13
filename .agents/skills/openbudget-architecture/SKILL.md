@@ -24,8 +24,8 @@ Frontend esperado: Angular em `CORS_ALLOWED_ORIGINS` (padrão `http://localhost:
 | Linguagem | Java 21 (toolchain Gradle) |
 | Framework | Spring Boot **4.0.6** (Spring Framework 7, Jackson 3, Jakarta EE) |
 | Build | Gradle wrapper (`gradlew` / `gradlew.bat`) |
-| Persistência | Spring Data JPA + Hibernate (`ddl-auto=validate`), PostgreSQL, **Flyway** (`public`, `app_auth`, `finance`, `V1`–`V5`) |
-| Segurança | Spring Security stateless + JWT (`com.auth0:java-jwt`, HMAC256) em **cookie HttpOnly `acessToken`** + lockout (`LoginAttemptService`) + reset OTP (`PasswordResetService`) |
+| Persistência | Spring Data JPA + Hibernate (`ddl-auto=validate`), PostgreSQL, **Flyway** (`public`, `app_auth`, `finance`, `V1`–`V7`) |
+| Segurança | Spring Security stateless + JWT (`com.auth0:java-jwt`, HMAC256) em **cookie HttpOnly `acessToken`** + **Refresh Token rotativo (`refreshToken`)** com `rememberMe` e logout server-side (`RefreshTokenService`) + lockout (`LoginAttemptService`) + reset OTP (`PasswordResetService`) + verificação de e-mail OTP & hard gate 403 (`EmailVerificationService` + `EmailVerificationFilter`) |
 | Rate Limiting | **Bucket4j** (`8.23.0`) + **Caffeine** (`RateLimitFilter` após `JwtAuthenticationFilter`) |
 | E-mail | Camada agnóstica orientada a templates (`EmailSender` + `EmailTemplate` + `params`): `LogEmailSender` (padrão) e `BrevoEmailSender` (API HTTP v3) |
 | Validação | Jakarta Bean Validation nos DTOs (`record`) |
@@ -39,10 +39,10 @@ Pacote raiz: `br.com.diegocosta.openbudget` em `src/main/java/br/com/diegocosta/
 ## Estrutura Modular (fluxo de uma requisição)
 
 ```text
-RateLimitFilter ◄── JwtAuthenticationFilter ◄── Request
-       │
-       ▼
-Controller ──► Service ──► Repository (JpaRepository<Entity, UUID>)
+EmailVerificationFilter ◄── RateLimitFilter ◄── JwtAuthenticationFilter ◄── Request
+           │
+           ▼
+    Controller ──► Service ──► Repository (JpaRepository<Entity, UUID>)
     │            │  ├──► AuthService.getAutheticatedUser()  (usuário logado)
     │            │  ├──► EmailSender (EmailTemplate + params → Log | Brevo)
     │            │  └──► Mapper (IBaseMapper<E, REQ, RES>)  DTO ⇄ Entity
@@ -51,7 +51,7 @@ Controller ──► Service ──► Repository (JpaRepository<Entity, UUID>)
 
 | Pacote | Responsabilidade | Convenção |
 |---|---|---|
-| `auth/` | `config/` (Security, JWT, PasswordEncoder, UserDetailsService), `controller/`, `service/` (`AuthService`, `UserService`, `LoginAttemptService`, `PasswordResetService`), `model/` (`User`, `PasswordResetToken`, `PasswordHistory`), `repositories/`, `dto/`, `mapper/` | Schema `app_auth` |
+| `auth/` | `config/` (Security, JWT, EmailVerificationFilter, PasswordEncoder, UserDetailsService), `controller/`, `service/` (`AuthService`, `UserService`, `LoginAttemptService`, `RefreshTokenService`, `PasswordResetService`, `EmailVerificationService`), `model/` (`User`, `RefreshToken`, `PasswordResetToken`, `PasswordHistory`, `EmailVerificationToken`), `repositories/`, `dto/`, `mapper/` | Schema `app_auth` |
 | `finance/` | `controller/`, `service/` (`CategoryService`, `TransactionService`, `RecurrenceService`, `SavingsService`), `model/` + `enums/`, `repositories/`, `dto/`, `mapper/` | Schema `finance` |
 | `common/` | `controller/HealthController`, `model/BaseEntity`, `interfaces/IBaseMapper`, `exception/` (`GlobalExceptionHandler` + `ErrorResponse` + exceções de domínio), `mail/` (`EmailSender`, `EmailTemplate`, `EmailMessage`, `MailProperties`, `LogEmailSender`, `BrevoEmailSender`), `ratelimit/` (`RateLimitFilter`, `RateLimitService`, `RateLimitProperties`, `RateLimitTier`) | Infra compartilhada |
 
@@ -75,7 +75,7 @@ Controller ──► Service ──► Repository (JpaRepository<Entity, UUID>)
 9. **Categoria é referenciada por NOME** (string) nos RequestDTOs, resolvida por `CategoryService.findOrCreateByUser` / `findByUser`
    (fallback `"Outros"`).
 10. **Erros centralizados**: lance exceções semânticas (`EntityNotFoundException` → 404, `ResourceAlreadyExistsException` → 409,
-    `InvalidResetCodeException` / `IllegalArgumentException` → 400, `TooManyRequestsException` → 429 + `Retry-After`,
+    `InvalidRefreshTokenException` → 401, `InvalidResetCodeException` / `InvalidVerificationCodeException` / `IllegalArgumentException` → 400, `TooManyRequestsException` → 429 + `Retry-After`,
     `EmailDeliveryException` → 503) tratadas no `GlobalExceptionHandler` devolvendo `ErrorResponse`.
 11. **E-mails sempre por template hospedado no provedor**: nunca coloque HTML/texto de e-mail em services.
     Adicione um novo valor em `EmailTemplate`, mapeie `app.mail.templates.<chave>` no `application.properties` / `.env.example`
@@ -123,6 +123,6 @@ docker build -t openbudget .        # imagem multi-stage
 
 ## Referências (leia sob demanda)
 
-- [references/database.md](references/database.md) — Flyway (`V1`–`V5`), schemas `app_auth`/`finance`, tabelas, colunas, ER, enums e repositórios.
+- [references/database.md](references/database.md) — Flyway (`V1`–`V7`), schemas `app_auth`/`finance`, tabelas, colunas, ER, enums e repositórios.
 - [references/features-and-api.md](references/features-and-api.md) — endpoints, JWT/cookie, lockout, recuperação de senha em 3 etapas, camada de e-mail (Brevo), rate limit (Bucket4j), recorrências e projeção de saldo.
 - [references/known-issues.md](references/known-issues.md) — bugs, débitos técnicos e armadilhas. **Consulte antes de mexer em auth, CORS, rate limit, recorrência, projeção ou categoria.**

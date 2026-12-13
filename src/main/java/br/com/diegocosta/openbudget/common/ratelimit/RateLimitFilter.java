@@ -84,12 +84,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
             if (path.equals("/auth") || path.equals("/auth/")) {
                 return RateLimitTier.LOGIN;
             }
+            if (path.equals("/auth/refresh") || path.equals("/auth/refresh/")) {
+                return RateLimitTier.TOKEN_REFRESH;
+            }
             if (path.startsWith("/auth/forgot-password")) {
                 return RateLimitTier.PASSWORD_RESET;
             }
             if (path.startsWith("/auth/verify-reset-code")
                     || path.startsWith("/auth/reset-password")) {
                 return RateLimitTier.PASSWORD_RESET_VERIFY;
+            }
+            if (path.startsWith("/auth/email-verification/resend")) {
+                return RateLimitTier.EMAIL_VERIFICATION_SEND;
+            }
+            if (path.startsWith("/auth/email-verification/verify")) {
+                return RateLimitTier.EMAIL_VERIFICATION_VERIFY;
             }
         }
 

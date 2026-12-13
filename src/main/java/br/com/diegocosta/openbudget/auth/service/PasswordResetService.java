@@ -52,6 +52,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final EmailSender emailSender;
     private final LoginAttemptService loginAttemptService;
+    private final RefreshTokenService refreshTokenService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -205,6 +206,7 @@ public class PasswordResetService {
         passwordHistoryRepository.save(historyEntry);
 
         loginAttemptService.resetAttempts(user);
+        refreshTokenService.revokeAllForUser(user.getId());
 
         token.setUsedAt(now);
         token.setInvalidated(true);

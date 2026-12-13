@@ -8,10 +8,15 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 | Método | Rota | Auth | Body / Query | Resposta |
 |---|---|---|---|---|
 | GET | `/health` ou `/health/` | público | — | 200 / 503 `HealthResponseDTO` (`no-store`) |
-| POST | `/users/` | público | `UserRequestDTO` | 201 `UserResponseDTO{name,email,savingsTargetPercentage}` (409 duplicado, 429 rate limit) |
+| POST | `/users/` | público | `UserRequestDTO` | 201 `UserResponseDTO{name,email,savingsTargetPercentage,emailVerified}` + envia OTP de verificação (409 duplicado, 429 rate limit, 503 erro e-mail) |
 | PUT | `/users/savings-target/` | ✔ | `UpdateSavingsTargetRequestDTO` | 200 `UserResponseDTO` |
-| POST | `/auth/` | público | `LoginRequestDTO{email,password}` | 200 vazio + `Set-Cookie: acessToken=...` (401 inválido, 429 lockout/rate limit) |
+| POST | `/auth/` | público | `LoginRequestDTO{email,password,rememberMe?}` | 200 vazio + `Set-Cookie: acessToken=...` e `refreshToken=...` (401 inválido, 429 lockout/rate limit) |
+| POST | `/auth/refresh/` | público (lê cookie `refreshToken`) | — | 200 vazio + novos cookies rotacionados `acessToken` e `refreshToken` (401 + limpa cookies se inválido/reusado, 429 rate limit) |
+| POST | `/auth/logout/` | público / idempotente | — | 200 vazio + revoga família de refresh token no banco e limpa `acessToken`/`refreshToken` (`Max-Age=0`) |
 | GET | `/auth/` | cookie obrigatório (lê principal) | — | 200 `UserResponseDTO` ("me") |
+| GET | `/auth/required-info/` | cookie obrigatório | — | 200 `RequiredInfoResponseDTO{completed,emailVerified,pendingRequirements}` (401) |
+| POST | `/auth/email-verification/resend/` | público ou autenticado | `ResendEmailVerificationRequestDTO{email?}` (opcional se logado) | 200 `EmailVerificationMessageResponseDTO` (400/429/503) |
+| POST | `/auth/email-verification/verify/` | público ou autenticado | `VerifyEmailRequestDTO{email?,code}` (`email` opcional se logado) | 200 `EmailVerificationMessageResponseDTO` (400/429) |
 | POST | `/auth/forgot-password/` | público | `ForgotPasswordRequestDTO{email}` | 200 `PasswordResetMessageResponseDTO` (429 cooldown/rate limit, 503 erro e-mail) |
 | POST | `/auth/verify-reset-code/` | público | `VerifyResetCodeRequestDTO{email,code}` | 200 `VerifyResetCodeResponseDTO{resetToken,expiresInSeconds}` (400/429) |
 | POST | `/auth/reset-password/` | público | `ResetPasswordRequestDTO{resetToken,newPassword}` | 200 `PasswordResetMessageResponseDTO` (400/429) |
@@ -37,10 +42,16 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 
 ## Autenticação, Lockout & Recuperação de Senha
 
-### JWT em Cookie (`AuthService` + `JwtAuthenticationFilter`)
-- `POST /auth/` autentica via `AuthenticationManager` → `JwtTokenProvider.generateToken(user)` (sub=email, iss=`JWT_ISSUER`, exp=`900s`) e retorna `Set-Cookie: acessToken=...` (`HttpOnly`, `path=/`, `secure` via `COOKIE_SECURE`, `sameSite` via `COOKIE_SAMESITE`).
+### JWT em Cookie, Refresh Token Rotativo, "Lembrar de mim" & Logout (`AuthService` + `RefreshTokenService` + `JwtAuthenticationFilter`)
+- `POST /auth/` autentica via `AuthenticationManager` → gera `acessToken` JWT (`sub=email`, `iss=JWT_ISSUER`, `exp=ACCESS_TOKEN_EXPIRATION_SECONDS`, padrão `900s` = 15 min) + `refreshToken` opaco (32 bytes Base64URL, salvo em `app_auth.refresh_tokens` como **SHA-256 hex**):
+  - `rememberMe=false` (padrão): `refreshToken` é enviado como **cookie de sessão** (sem `Max-Age`, apaga ao fechar o navegador) com expiração no banco de `REFRESH_TOKEN_EXPIRATION_SECONDS` (padrão `43200s` = 12h).
+  - `rememberMe=true`: `refreshToken` é persistente com `Max-Age` e expiração de `REFRESH_TOKEN_REMEMBER_ME_EXPIRATION_SECONDS` (padrão `1209600s` = 14 dias).
+  - `COOKIE_REFRESH_PATH` tem padrão `/` para funcionar tanto direto quanto atrás de proxy `/api/*` (Caddy na OCI).
+- `POST /auth/refresh/` valida o cookie `refreshToken`, rotaciona o token (revoga o anterior e emite novo na mesma `family_id` preservando `rememberMe`) e emite novo par `acessToken` + `refreshToken`. Se detectar **reuso de token já revogado**, revoga toda a `family_id` (`@Transactional(noRollbackFor = InvalidRefreshTokenException.class)`), limpa os cookies (`Max-Age=0`) e retorna `401`.
+- `POST /auth/logout/` revoga a família do `refreshToken` no banco (idempotente) e retorna `Set-Cookie` com `Max-Age=0` para `acessToken` e `refreshToken`.
+- `POST /auth/reset-password/` também chama `refreshTokenService.revokeAllForUser(userId)` para encerrar todas as sessões ativas.
 - CORS configurado por `CORS_ALLOWED_ORIGINS` (lista separada por vírgula, com `allowCredentials=true`).
-- CSRF desabilitado; sessão `STATELESS`; sem roles/logout endpoint.
+- CSRF desabilitado; sessão `STATELESS`; sem roles.
 
 ### Lockout de Login (`LoginAttemptService`)
 - `AuthService.login` chama `checkNotLocked(email)` antes de autenticar.
@@ -60,6 +71,12 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
    - Valida `resetToken` (não usado, não invalidado, não expirado), complexidade da senha (`≥6`, maiúscula + minúscula + dígito) e **impede reuso** da senha atual ou de qualquer hash em `app_auth.password_history`.
    - Atualiza senha, grava novo registro em `password_history`, limpa lockout (`loginAttemptService.resetAttempts`) e invalida o token. **Não faz login automático.**
 
+### Verificação de E-mail & Check de Informações Obrigatórias (`EmailVerificationService` + `EmailVerificationFilter`)
+- **Na criação de conta (`POST /users/`):** conta nasce com `email_verified = false` e dispara automaticamente código OTP de 6 dígitos (`EmailTemplate.EMAIL_VERIFICATION`, TTL padrão `15 min`).
+- **Para contas já existentes e pós-login (`GET /auth/required-info/`):** retorna `{ completed, emailVerified, pendingRequirements }` (enum extensível `RequiredAccountInfo`, iniciando com `EMAIL_VERIFICATION`) para o frontend conduzir a verificação imediatamente após o login.
+- **Reenvio e confirmação (`POST /auth/email-verification/resend/` e `POST /auth/email-verification/verify/`):** funcionam tanto **deslogado** (logo após cadastro, exigindo `email`, com anti-enumeração e proteção timing-safe) quanto **autenticado** (usando a sessão ativa, `email` opcional). Cooldown de `60s` (`429` + `Retry-After`) e máx. `5` tentativas por código (`@Transactional(noRollbackFor = InvalidVerificationCodeException.class)`).
+- **Hard Gate (`EmailVerificationFilter`):** registrado após `RateLimitFilter`; bloqueia com **`403 Forbidden`** (`ErrorResponse` JSON) chamadas autenticadas de contas com `emailVerified == false` para `/transaction/**`, `/category/**`, `/recurrence/**` e `/savings/**`, liberando `/auth/**`, `/users/**` e `/health/**`. Assim que o e-mail é verificado, o acesso é liberado imediatamente na próxima requisição sem relogar.
+
 ---
 
 ## Camada de E-mail Orientada a Templates (`common/mail/`)
@@ -69,8 +86,8 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 - **Implementações** (ativadas por `app.mail.provider` / `MAIL_PROVIDER`):
   - `log` (padrão): `LogEmailSender` imprime destinatário, `EmailTemplate` e `params` no log.
   - `brevo`: `BrevoEmailSender` faz `POST` na API HTTP v3 (`https://api.brevo.com/v3/smtp/email`) com header `api-key` (`MAIL_API_KEY`) enviando `{ templateId, to, params }` (e `sender` somente se `MAIL_FROM_EMAIL` não estiver vazio, via `@JsonInclude(NON_NULL)`).
-- **Mapeamento de templates:** `app.mail.templates.<propertyKey>` (ex.: `app.mail.templates.password-reset=${MAIL_TEMPLATE_PASSWORD_RESET:}`).
-- **Parâmetros de `EmailTemplate.PASSWORD_RESET`:** `name`, `code`, `ttlMinutes` (na Brevo: `{{ params.name }}`, `{{ params.code }}`, `{{ params.ttlMinutes }}`).
+- **Mapeamento de templates:** `app.mail.templates.<propertyKey>` (ex.: `app.mail.templates.password-reset=${MAIL_TEMPLATE_PASSWORD_RESET:}`, `app.mail.templates.email-verification=${MAIL_TEMPLATE_EMAIL_VERIFICATION:}`).
+- **Parâmetros de `EmailTemplate.PASSWORD_RESET` e `EmailTemplate.EMAIL_VERIFICATION`:** `name`, `code`, `ttlMinutes` (na Brevo: `{{ params.name }}`, `{{ params.code }}`, `{{ params.ttlMinutes }}`).
 
 ---
 
@@ -85,8 +102,11 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 |---|---|---|---|
 | `SIGNUP` | `POST /users/` | 5 req / 3600s | IP |
 | `LOGIN` | `POST /auth/` | 20 req / 900s | IP |
+| `TOKEN_REFRESH` | `POST /auth/refresh/` | 30 req / 900s | IP |
 | `PASSWORD_RESET` | `POST /auth/forgot-password/` | 5 req / 900s | IP |
 | `PASSWORD_RESET_VERIFY` | `POST /auth/verify-reset-code/`, `POST /auth/reset-password/` | 10 req / 900s | IP |
+| `EMAIL_VERIFICATION_SEND` | `POST /auth/email-verification/resend/` | 5 req / 900s | IP |
+| `EMAIL_VERIFICATION_VERIFY` | `POST /auth/email-verification/verify/` | 10 req / 900s | IP |
 | `DEFAULT_API` | Demais rotas | 120 req / 60s | `user:<id>` se autenticado, senão IP |
 
 ---

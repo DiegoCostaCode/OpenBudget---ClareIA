@@ -13,6 +13,9 @@ public record UserResponseDTO(
         String email,
 
         @Schema(description = "Configured personal savings target percentage", example = "50.00")
-        BigDecimal savingsTargetPercentage
+        BigDecimal savingsTargetPercentage,
+
+        @Schema(description = "Whether the user's email address has been verified", example = "false")
+        boolean emailVerified
 ) {
 }
