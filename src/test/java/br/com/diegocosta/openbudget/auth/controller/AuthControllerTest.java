@@ -1,6 +1,7 @@
 package br.com.diegocosta.openbudget.auth.controller;
 
 import br.com.diegocosta.openbudget.auth.dto.emailverification.*;
+import br.com.diegocosta.openbudget.auth.dto.login.LoginRequestDTO;
 import br.com.diegocosta.openbudget.auth.dto.passwordreset.*;
 import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
 import br.com.diegocosta.openbudget.auth.model.User;
@@ -8,9 +9,11 @@ import br.com.diegocosta.openbudget.auth.service.AuthService;
 import br.com.diegocosta.openbudget.auth.service.EmailVerificationService;
 import br.com.diegocosta.openbudget.auth.service.PasswordResetService;
 import br.com.diegocosta.openbudget.common.exception.GlobalExceptionHandler;
+import br.com.diegocosta.openbudget.common.exception.InvalidRefreshTokenException;
 import br.com.diegocosta.openbudget.common.exception.InvalidResetCodeException;
 import br.com.diegocosta.openbudget.common.exception.InvalidVerificationCodeException;
 import br.com.diegocosta.openbudget.common.exception.TooManyRequestsException;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -234,5 +238,79 @@ class AuthControllerTest {
                         .content("{\"email\":\"diego@example.com\",\"code\":\"123456\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Email verified successfully."));
+    }
+
+    @Test
+    @DisplayName("POST /auth/ sets both acessToken and refreshToken cookies with rememberMe support")
+    void shouldSetAccessAndRefreshCookiesOnLogin() throws Exception {
+        AuthService.AuthCookies cookies = new AuthService.AuthCookies(
+                ResponseCookie.from("acessToken", "jwt-123").httpOnly(true).path("/").maxAge(900).build(),
+                ResponseCookie.from("refreshToken", "ref-123").httpOnly(true).path("/").maxAge(1209600).build()
+        );
+        when(authService.login(any(LoginRequestDTO.class))).thenReturn(cookies);
+
+        mockMvc.perform(post("/auth/")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"diego@example.com\",\"password\":\"Strong123\",\"rememberMe\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        cookies.accessCookie().toString(),
+                        cookies.refreshCookie().toString()));
+    }
+
+    @Test
+    @DisplayName("POST /auth/refresh/ rotates cookies and returns 200 when refreshToken cookie is valid")
+    void shouldRotateCookiesOnValidRefresh() throws Exception {
+        AuthService.AuthCookies rotated = new AuthService.AuthCookies(
+                ResponseCookie.from("acessToken", "jwt-new").httpOnly(true).path("/").maxAge(900).build(),
+                ResponseCookie.from("refreshToken", "ref-new").httpOnly(true).path("/").build()
+        );
+        when(authService.refresh("ref-old")).thenReturn(rotated);
+
+        mockMvc.perform(post("/auth/refresh/")
+                        .cookie(new Cookie("refreshToken", "ref-old")))
+                .andExpect(status().isOk())
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        rotated.accessCookie().toString(),
+                        rotated.refreshCookie().toString()));
+    }
+
+    @Test
+    @DisplayName("POST /auth/refresh/ returns 401 and clears cookies when refresh token is invalid")
+    void shouldClearCookiesAndReturn401OnInvalidRefresh() throws Exception {
+        AuthService.AuthCookies cleared = new AuthService.AuthCookies(
+                ResponseCookie.from("acessToken", "").httpOnly(true).path("/").maxAge(0).build(),
+                ResponseCookie.from("refreshToken", "").httpOnly(true).path("/").maxAge(0).build()
+        );
+        when(authService.refresh("bad-token")).thenThrow(new InvalidRefreshTokenException("Invalid or expired refresh token"));
+        when(authService.buildClearedCookies()).thenReturn(cleared);
+
+        mockMvc.perform(post("/auth/refresh/")
+                        .cookie(new Cookie("refreshToken", "bad-token")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Invalid or expired refresh token"))
+                .andExpect(cookie().value("acessToken", ""))
+                .andExpect(cookie().maxAge("acessToken", 0))
+                .andExpect(cookie().value("refreshToken", ""))
+                .andExpect(cookie().maxAge("refreshToken", 0));
+    }
+
+    @Test
+    @DisplayName("POST /auth/logout/ revokes session and clears both auth cookies with Max-Age=0")
+    void shouldRevokeSessionAndClearCookiesOnLogout() throws Exception {
+        AuthService.AuthCookies cleared = new AuthService.AuthCookies(
+                ResponseCookie.from("acessToken", "").httpOnly(true).path("/").maxAge(0).build(),
+                ResponseCookie.from("refreshToken", "").httpOnly(true).path("/").maxAge(0).build()
+        );
+        when(authService.logout("ref-active")).thenReturn(cleared);
+
+        mockMvc.perform(post("/auth/logout/")
+                        .cookie(new Cookie("refreshToken", "ref-active")))
+                .andExpect(status().isOk())
+                .andExpect(cookie().value("acessToken", ""))
+                .andExpect(cookie().maxAge("acessToken", 0))
+                .andExpect(cookie().value("refreshToken", ""))
+                .andExpect(cookie().maxAge("refreshToken", 0));
     }
 }

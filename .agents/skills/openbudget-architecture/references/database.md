@@ -16,6 +16,7 @@
 | `V4` | `V4__obsidian_clarity_backend_evolution.sql` | Adiciona `active`, `tag`, `day_of_month` em `finance.recurrences` e garante categoria default `'Outros'` |
 | `V5` | `V5__add_password_reset_and_login_cooldown.sql` | Adiciona `failed_login_attempts` e `lockout_until` em `app_auth.users`; cria `app_auth.password_reset_tokens` e `app_auth.password_history` (com backfill das senhas existentes) |
 | `V6` | `V6__add_email_verification.sql` | Adiciona `email_verified` (`DEFAULT FALSE`) e `email_verified_at` em `app_auth.users`; cria `app_auth.email_verification_tokens` |
+| `V7` | `V7__add_refresh_tokens.sql` | Cria `app_auth.refresh_tokens` (tokens opacos SHA-256 com `family_id`, `remember_me`, rotação, detecção de reuso e revogação) |
 
 ## Conexão (`application.properties`)
 
@@ -167,6 +168,19 @@ erDiagram
 
 Índice: `idx_email_verification_tokens_user_created (user_id, created_at DESC)`.
 
+#### `app_auth.refresh_tokens` — `auth/model/RefreshToken.java`
+| Coluna | Java | Restrições |
+|---|---|---|
+| `user_id` | `User user` | FK → `app_auth.users(id)` (`ON DELETE CASCADE`) |
+| `token_hash` | `String tokenHash` | `VARCHAR(64)`, not null, **unique** (`uk_refresh_tokens_token_hash`), SHA-256 hex |
+| `family_id` | `UUID familyId` | not null; agrupa cadeia de rotação de uma sessão para detecção de reuso |
+| `remember_me` | `boolean rememberMe` | not null, default `false`; preservado durante a rotação |
+| `expires_at` | `LocalDateTime expiresAt` | not null (`+12h` padrão ou `+14d` com `rememberMe=true`) |
+| `revoked_at` | `LocalDateTime revokedAt` | nullable; preenchido em rotação, logout, reuso ou reset de senha |
+| `replaced_by_hash` | `String replacedByHash` | `VARCHAR(64)`, nullable; hash do próximo token na rotação |
+
+Índices: `idx_refresh_tokens_user_id (user_id)` e `idx_refresh_tokens_family_id (family_id)`.
+
 ### Schema `finance`
 
 #### `finance.category` — `finance/model/Category.java` (tabela no singular)
@@ -223,6 +237,7 @@ Armazena fechamentos mensais materializados por usuário (`uk_monthly_closing_us
 | `PasswordResetTokenRepository` | `findTopByUser_IdOrderByCreatedAtDesc`, `findTopByUser_IdAndInvalidatedFalseAndUsedAtIsNullAndVerifiedAtIsNullOrderByCreatedAtDesc`, `findByResetTokenHash`, `invalidateActiveTokensByUserId` |
 | `PasswordHistoryRepository` | `findAllByUser_IdOrderByCreatedAtDesc` |
 | `EmailVerificationTokenRepository` | `findTopByUser_IdOrderByCreatedAtDesc`, `findTopByUser_IdAndInvalidatedFalseAndVerifiedAtIsNullOrderByCreatedAtDesc`, `invalidateActiveTokensByUserId` |
+| `RefreshTokenRepository` | `findByTokenHash`, `revokeActiveByFamilyId`, `revokeActiveByUserId` |
 | `CategoryRepository` | `findByUser_Id`, `findByNameAndUser_Id` |
 | `TransactionRepository` | `findByUser_Id`, `findByIdAndUser_Id`, `findByUser_IdAndTransactionDateBetweenOrderByTransactionDateAsc`, `findByRecurrence_IdAndTransactionDate` |
 | `RecurrencesRepository` | `findByIdAndUser_Id`, `findAllByUser_Id` |

@@ -84,6 +84,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             if (path.equals("/auth") || path.equals("/auth/")) {
                 return RateLimitTier.LOGIN;
             }
+            if (path.equals("/auth/refresh") || path.equals("/auth/refresh/")) {
+                return RateLimitTier.TOKEN_REFRESH;
+            }
             if (path.startsWith("/auth/forgot-password")) {
                 return RateLimitTier.PASSWORD_RESET;
             }

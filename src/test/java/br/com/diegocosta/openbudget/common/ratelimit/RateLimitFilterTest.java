@@ -28,6 +28,7 @@ class RateLimitFilterTest {
         properties.setEnabled(true);
         properties.setSignup(new RateLimitProperties.Rule(2, 3600));
         properties.setLogin(new RateLimitProperties.Rule(2, 900));
+        properties.setTokenRefresh(new RateLimitProperties.Rule(1, 900));
         properties.setPasswordReset(new RateLimitProperties.Rule(1, 900));
         properties.setPasswordResetVerify(new RateLimitProperties.Rule(2, 900));
         properties.setEmailVerificationSend(new RateLimitProperties.Rule(1, 900));
@@ -194,5 +195,25 @@ class RateLimitFilterTest {
         MockHttpServletResponse verifyRes1 = new MockHttpServletResponse();
         filter.doFilter(verify1, verifyRes1, chain);
         assertEquals(200, verifyRes1.getStatus());
+    }
+
+    @Test
+    @DisplayName("Should apply dedicated TOKEN_REFRESH rate limit bucket on POST /auth/refresh/")
+    void shouldRateLimitTokenRefreshIndependently() throws Exception {
+        FilterChain chain = mock(FilterChain.class);
+
+        MockHttpServletRequest refresh1 = new MockHttpServletRequest("POST", "/auth/refresh/");
+        refresh1.setServletPath("/auth/refresh/");
+        refresh1.setRemoteAddr("203.0.113.70");
+        MockHttpServletResponse refreshRes1 = new MockHttpServletResponse();
+        filter.doFilter(refresh1, refreshRes1, chain);
+        assertEquals(200, refreshRes1.getStatus());
+
+        MockHttpServletRequest refresh2 = new MockHttpServletRequest("POST", "/auth/refresh/");
+        refresh2.setServletPath("/auth/refresh/");
+        refresh2.setRemoteAddr("203.0.113.70");
+        MockHttpServletResponse refreshRes2 = new MockHttpServletResponse();
+        filter.doFilter(refresh2, refreshRes2, chain);
+        assertEquals(429, refreshRes2.getStatus());
     }
 }

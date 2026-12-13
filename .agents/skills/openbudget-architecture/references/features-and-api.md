@@ -10,7 +10,9 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 | GET | `/health` ou `/health/` | público | — | 200 / 503 `HealthResponseDTO` (`no-store`) |
 | POST | `/users/` | público | `UserRequestDTO` | 201 `UserResponseDTO{name,email,savingsTargetPercentage,emailVerified}` + envia OTP de verificação (409 duplicado, 429 rate limit, 503 erro e-mail) |
 | PUT | `/users/savings-target/` | ✔ | `UpdateSavingsTargetRequestDTO` | 200 `UserResponseDTO` |
-| POST | `/auth/` | público | `LoginRequestDTO{email,password}` | 200 vazio + `Set-Cookie: acessToken=...` (401 inválido, 429 lockout/rate limit) |
+| POST | `/auth/` | público | `LoginRequestDTO{email,password,rememberMe?}` | 200 vazio + `Set-Cookie: acessToken=...` e `refreshToken=...` (401 inválido, 429 lockout/rate limit) |
+| POST | `/auth/refresh/` | público (lê cookie `refreshToken`) | — | 200 vazio + novos cookies rotacionados `acessToken` e `refreshToken` (401 + limpa cookies se inválido/reusado, 429 rate limit) |
+| POST | `/auth/logout/` | público / idempotente | — | 200 vazio + revoga família de refresh token no banco e limpa `acessToken`/`refreshToken` (`Max-Age=0`) |
 | GET | `/auth/` | cookie obrigatório (lê principal) | — | 200 `UserResponseDTO` ("me") |
 | GET | `/auth/required-info/` | cookie obrigatório | — | 200 `RequiredInfoResponseDTO{completed,emailVerified,pendingRequirements}` (401) |
 | POST | `/auth/email-verification/resend/` | público ou autenticado | `ResendEmailVerificationRequestDTO{email?}` (opcional se logado) | 200 `EmailVerificationMessageResponseDTO` (400/429/503) |
@@ -40,10 +42,16 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 
 ## Autenticação, Lockout & Recuperação de Senha
 
-### JWT em Cookie (`AuthService` + `JwtAuthenticationFilter`)
-- `POST /auth/` autentica via `AuthenticationManager` → `JwtTokenProvider.generateToken(user)` (sub=email, iss=`JWT_ISSUER`, exp=`900s`) e retorna `Set-Cookie: acessToken=...` (`HttpOnly`, `path=/`, `secure` via `COOKIE_SECURE`, `sameSite` via `COOKIE_SAMESITE`).
+### JWT em Cookie, Refresh Token Rotativo, "Lembrar de mim" & Logout (`AuthService` + `RefreshTokenService` + `JwtAuthenticationFilter`)
+- `POST /auth/` autentica via `AuthenticationManager` → gera `acessToken` JWT (`sub=email`, `iss=JWT_ISSUER`, `exp=ACCESS_TOKEN_EXPIRATION_SECONDS`, padrão `900s` = 15 min) + `refreshToken` opaco (32 bytes Base64URL, salvo em `app_auth.refresh_tokens` como **SHA-256 hex**):
+  - `rememberMe=false` (padrão): `refreshToken` é enviado como **cookie de sessão** (sem `Max-Age`, apaga ao fechar o navegador) com expiração no banco de `REFRESH_TOKEN_EXPIRATION_SECONDS` (padrão `43200s` = 12h).
+  - `rememberMe=true`: `refreshToken` é persistente com `Max-Age` e expiração de `REFRESH_TOKEN_REMEMBER_ME_EXPIRATION_SECONDS` (padrão `1209600s` = 14 dias).
+  - `COOKIE_REFRESH_PATH` tem padrão `/` para funcionar tanto direto quanto atrás de proxy `/api/*` (Caddy na OCI).
+- `POST /auth/refresh/` valida o cookie `refreshToken`, rotaciona o token (revoga o anterior e emite novo na mesma `family_id` preservando `rememberMe`) e emite novo par `acessToken` + `refreshToken`. Se detectar **reuso de token já revogado**, revoga toda a `family_id` (`@Transactional(noRollbackFor = InvalidRefreshTokenException.class)`), limpa os cookies (`Max-Age=0`) e retorna `401`.
+- `POST /auth/logout/` revoga a família do `refreshToken` no banco (idempotente) e retorna `Set-Cookie` com `Max-Age=0` para `acessToken` e `refreshToken`.
+- `POST /auth/reset-password/` também chama `refreshTokenService.revokeAllForUser(userId)` para encerrar todas as sessões ativas.
 - CORS configurado por `CORS_ALLOWED_ORIGINS` (lista separada por vírgula, com `allowCredentials=true`).
-- CSRF desabilitado; sessão `STATELESS`; sem roles/logout endpoint.
+- CSRF desabilitado; sessão `STATELESS`; sem roles.
 
 ### Lockout de Login (`LoginAttemptService`)
 - `AuthService.login` chama `checkNotLocked(email)` antes de autenticar.
@@ -94,6 +102,7 @@ automaticamente — `/category` ≠ `/category/`). Exceção: `/health` aceita `
 |---|---|---|---|
 | `SIGNUP` | `POST /users/` | 5 req / 3600s | IP |
 | `LOGIN` | `POST /auth/` | 20 req / 900s | IP |
+| `TOKEN_REFRESH` | `POST /auth/refresh/` | 30 req / 900s | IP |
 | `PASSWORD_RESET` | `POST /auth/forgot-password/` | 5 req / 900s | IP |
 | `PASSWORD_RESET_VERIFY` | `POST /auth/verify-reset-code/`, `POST /auth/reset-password/` | 10 req / 900s | IP |
 | `EMAIL_VERIFICATION_SEND` | `POST /auth/email-verification/resend/` | 5 req / 900s | IP |

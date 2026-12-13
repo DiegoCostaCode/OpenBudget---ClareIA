@@ -12,6 +12,7 @@ public class RateLimitProperties {
     private boolean enabled = true;
     private Rule signup = new Rule(5, 3600);
     private Rule login = new Rule(20, 900);
+    private Rule tokenRefresh = new Rule(30, 900);
     private Rule passwordReset = new Rule(5, 900);
     private Rule passwordResetVerify = new Rule(10, 900);
     private Rule emailVerificationSend = new Rule(5, 900);

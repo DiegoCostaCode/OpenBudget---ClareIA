@@ -4,10 +4,12 @@ import br.com.diegocosta.openbudget.auth.mapper.UserMapper;
 import br.com.diegocosta.openbudget.auth.model.User;
 import br.com.diegocosta.openbudget.auth.repositories.EmailVerificationTokenRepository;
 import br.com.diegocosta.openbudget.auth.repositories.PasswordHistoryRepository;
+import br.com.diegocosta.openbudget.auth.repositories.RefreshTokenRepository;
 import br.com.diegocosta.openbudget.auth.repositories.UserRepository;
 import br.com.diegocosta.openbudget.auth.service.AuthService;
 import br.com.diegocosta.openbudget.auth.service.EmailVerificationService;
 import br.com.diegocosta.openbudget.auth.service.LoginAttemptService;
+import br.com.diegocosta.openbudget.auth.service.RefreshTokenService;
 import br.com.diegocosta.openbudget.auth.service.UserService;
 import br.com.diegocosta.openbudget.common.mail.EmailSender;
 import br.com.diegocosta.openbudget.common.ratelimit.RateLimitFilter;
@@ -37,6 +39,7 @@ class SecurityConfigTest {
             .withBean(UserRepository.class, () -> mock(UserRepository.class))
             .withBean(PasswordHistoryRepository.class, () -> mock(PasswordHistoryRepository.class))
             .withBean(EmailVerificationTokenRepository.class, () -> mock(EmailVerificationTokenRepository.class))
+            .withBean(RefreshTokenRepository.class, () -> mock(RefreshTokenRepository.class))
             .withBean(EmailSender.class, () -> mock(EmailSender.class))
             .withUserConfiguration(
                     SecurityConfig.class,
@@ -49,6 +52,7 @@ class SecurityConfigTest {
                     RateLimitFilter.class,
                     CustomUserDetailsService.class,
                     LoginAttemptService.class,
+                    RefreshTokenService.class,
                     EmailVerificationService.class,
                     AuthService.class,
                     UserService.class,
@@ -66,6 +70,7 @@ class SecurityConfigTest {
             assertNotNull(context.getBean(EmailVerificationFilter.class));
             assertNotNull(context.getBean(CustomUserDetailsService.class));
             assertNotNull(context.getBean(LoginAttemptService.class));
+            assertNotNull(context.getBean(RefreshTokenService.class));
             assertNotNull(context.getBean(EmailVerificationService.class));
             assertNotNull(context.getBean(AuthService.class));
             assertNotNull(context.getBean(UserService.class));

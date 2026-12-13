@@ -9,6 +9,7 @@ import br.com.diegocosta.openbudget.auth.model.User;
 import br.com.diegocosta.openbudget.auth.service.AuthService;
 import br.com.diegocosta.openbudget.auth.service.EmailVerificationService;
 import br.com.diegocosta.openbudget.auth.service.PasswordResetService;
+import br.com.diegocosta.openbudget.common.exception.InvalidRefreshTokenException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -20,7 +21,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,13 +37,13 @@ public class AuthController {
 
     @Operation(
             summary = "Authenticate user",
-            description = "Validates user credentials (email and password). If valid, sets an HttpOnly cookie named 'acessToken' containing the JWT session token."
+            description = "Validates user credentials (email and password). If valid, sets HttpOnly cookies 'acessToken' (short-lived JWT) and 'refreshToken' (session cookie by default, or persistent when rememberMe=true)."
     )
     @SecurityRequirements // Public endpoint, no cookie required
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "Successfully authenticated. The 'acessToken' cookie is included in the Set-Cookie response header."
+                    description = "Successfully authenticated. Both 'acessToken' and 'refreshToken' cookies are included in Set-Cookie response headers."
             ),
             @ApiResponse(
                     responseCode = "400",
@@ -61,14 +61,70 @@ public class AuthController {
     @PostMapping("/")
     public ResponseEntity<Object> login(@Valid @RequestBody LoginRequestDTO loginRequestDTO, HttpServletResponse response){
 
-        ResponseCookie cookies = authService.login(loginRequestDTO);
-
-        response.addHeader(
-                HttpHeaders.SET_COOKIE,
-                cookies.toString()
-        );
+        AuthService.AuthCookies cookies = authService.login(loginRequestDTO);
+        writeAuthCookies(response, cookies);
 
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(
+            summary = "Refresh session cookies",
+            description = "Validates and rotates the HttpOnly 'refreshToken' cookie, issuing a fresh 'acessToken' JWT and a new rotated 'refreshToken' preserving the rememberMe mode. Clears both cookies and returns 401 if invalid, expired, or reused."
+    )
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Session refreshed. New 'acessToken' and rotated 'refreshToken' cookies are set."
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Missing, invalid, expired, or reused refresh token. Existing auth cookies are cleared."
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Rate limit exceeded. Check Retry-After header."
+            )
+    })
+    @PostMapping("/refresh/")
+    public ResponseEntity<Void> refresh(
+            @CookieValue(name = "refreshToken", required = false) String refreshToken,
+            HttpServletResponse response
+    ) {
+        try {
+            AuthService.AuthCookies cookies = authService.refresh(refreshToken);
+            writeAuthCookies(response, cookies);
+            return ResponseEntity.ok().build();
+        } catch (InvalidRefreshTokenException ex) {
+            writeAuthCookies(response, authService.buildClearedCookies());
+            throw ex;
+        }
+    }
+
+    @Operation(
+            summary = "Logout user and invalidate session",
+            description = "Revokes the active refresh token family server-side (if present) and clears both 'acessToken' and 'refreshToken' cookies by setting Max-Age=0. Idempotent even if cookies are expired or missing."
+    )
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Session terminated and authentication cookies cleared (Max-Age=0)."
+            )
+    })
+    @PostMapping("/logout/")
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = "refreshToken", required = false) String refreshToken,
+            HttpServletResponse response
+    ) {
+        AuthService.AuthCookies cleared = authService.logout(refreshToken);
+        writeAuthCookies(response, cleared);
+        return ResponseEntity.ok().build();
+    }
+
+    private void writeAuthCookies(HttpServletResponse response, AuthService.AuthCookies cookies) {
+        response.addHeader(HttpHeaders.SET_COOKIE, cookies.accessCookie().toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, cookies.refreshCookie().toString());
     }
 
     @Operation(
