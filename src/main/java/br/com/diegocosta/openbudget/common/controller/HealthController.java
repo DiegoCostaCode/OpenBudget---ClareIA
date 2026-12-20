@@ -64,7 +64,16 @@ public class HealthController {
         try (Connection connection = dataSource.getConnection()) {
             return connection.isValid(2);
         } catch (Exception ex) {
-            log.error("Database health check failed: {}", ex.getMessage());
+            Throwable rootCause = ex;
+            while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
+                rootCause = rootCause.getCause();
+            }
+            if (rootCause != ex && rootCause.getMessage() != null) {
+                log.error("Database health check failed: {} (root cause: {}: {})",
+                        ex.getMessage(), rootCause.getClass().getSimpleName(), rootCause.getMessage());
+            } else {
+                log.error("Database health check failed: {}", ex.getMessage());
+            }
             return false;
         }
     }
