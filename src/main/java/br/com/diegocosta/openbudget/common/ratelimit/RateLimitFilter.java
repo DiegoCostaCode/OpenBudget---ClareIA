@@ -41,6 +41,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return path.equals("/health")
                 || path.equals("/health/")
                 || path.equals("/error")
+                || path.startsWith("/actuator")
                 || path.startsWith("/swagger-ui")
                 || path.startsWith("/v3/api-docs");
     }
